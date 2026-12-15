@@ -1,0 +1,31 @@
+[debug] [2026-12-15T17:08:34.891Z] ----------------------------------------------------------------------
+[debug] [2026-12-15T17:08:34.902Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Ansari\AppData\Local\npm-cache\_npx\ba4f1959e38407b5\node_modules\firebase-tools\lib\bin\firebase.js apps:list WEB --project ansari-2a806 --non-interactive --json
+[debug] [2026-12-15T17:08:34.903Z] CLI Version:   15.40.0
+[debug] [2026-12-15T17:08:34.904Z] Platform:      win32
+[debug] [2026-12-15T17:08:34.905Z] Node Version:  v24.14.0
+[debug] [2026-12-15T17:08:34.906Z] Detected Agent: antigravity
+[debug] [2026-12-15T17:08:34.906Z] Time:          Tue Dec 15 2026 22:38:34 GMT+0530 (India Standard Time)
+[debug] [2026-12-15T17:08:34.907Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-15T17:08:34.957Z] >>> [apiv2][query] GET https://firebase-public.firebaseio.com/cli.json [none]
+[debug] [2026-12-15T17:08:35.125Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-15T17:08:36.278Z] Running auto auth
+[debug] [2026-12-15T17:08:36.307Z] No OAuth tokens found
+[debug] [2026-12-15T17:08:36.342Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/ansari-2a806/webApps pageSize=100
+[debug] [2026-12-15T17:08:36.629Z] <<< [apiv2][status] GET https://firebase-public.firebaseio.com/cli.json 200
+[debug] [2026-12-15T17:08:36.630Z] <<< [apiv2][body] GET https://firebase-public.firebaseio.com/cli.json {"cloudBuildErrorAfter":1594252800000,"cloudBuildWarnAfter":1590019200000,"defaultNode10After":1594252800000,"minVersion":"3.0.5","node8DeploysDisabledAfter":1613390400000,"node8RuntimeDisabledAfter":1615809600000,"node8WarnAfter":1600128000000}
+[debug] [2026-12-15T17:08:37.427Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/ansari-2a806/webApps 200
+[debug] [2026-12-15T17:08:53.286Z] ----------------------------------------------------------------------
+[debug] [2026-12-15T17:08:53.293Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\Ansari\AppData\Local\npm-cache\_npx\ba4f1959e38407b5\node_modules\firebase-tools\lib\bin\firebase.js apps:sdkconfig WEB 1:15070689655:web:7136566d74ffb9d248c972 --project ansari-2a806 --non-interactive --json
+[debug] [2026-12-15T17:08:53.294Z] CLI Version:   15.40.0
+[debug] [2026-12-15T17:08:53.294Z] Platform:      win32
+[debug] [2026-12-15T17:08:53.294Z] Node Version:  v24.14.0
+[debug] [2026-12-15T17:08:53.294Z] Detected Agent: antigravity
+[debug] [2026-12-15T17:08:53.295Z] Time:          Tue Dec 15 2026 22:38:53 GMT+0530 (India Standard Time)
+[debug] [2026-12-15T17:08:53.295Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-15T17:08:53.345Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-15T17:08:53.838Z] Running auto auth
+[debug] [2026-12-15T17:08:53.845Z] No OAuth tokens found
+[debug] [2026-12-15T17:08:53.849Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/-/webApps/1:15070689655:web:7136566d74ffb9d248c972/config [none]
+[debug] [2026-12-15T17:08:55.922Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/-/webApps/1:15070689655:web:7136566d74ffb9d248c972/config 200

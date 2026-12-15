@@ -1,0 +1,12 @@
+{
+  "appId": "com.raftaar.travel",
+  "appName": "Raftaar Travel",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

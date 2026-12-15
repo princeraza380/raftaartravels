@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --rt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  body {
+    background-color: #f5f7fa;
+    color: #111827;
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+  }
+
+  .font-mono {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars aligned with Ink neutral ramp */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #eceff4;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Gentle entrance transition (avoid retaining transform after end so fixed overlays stay viewport-anchored) */
+@keyframes rt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rt-enter {
+  animation: rt-rise 220ms var(--rt-ease) backwards;
+}
+
+/* High-contrast, visually clear date & time picker controls */
+.rt-date-input {
+  color-scheme: dark;
+  accent-color: #2dd4bf;
+}
+.rt-date-input::-webkit-calendar-picker-indicator {
+  background-color: #0f766e;
+  border-radius: 6px;
+  padding: 4px;
+  cursor: pointer;
+  filter: brightness(1.25) contrast(1.1);
+}
+.rt-date-input::-webkit-calendar-picker-indicator:hover {
+  background-color: #14b8a6;
+}
