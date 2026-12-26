@@ -66,15 +66,15 @@ export default function IrctcVerifyModal({ currentUser, onClose, onVerified }) {
   };
 
   return createPortal(
-    <div className="fixed inset-0 bg-[#0b0d14]/75 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 my-auto border border-[#111827]/[0.08] shadow-2xl">
-        <div className="flex items-start justify-between pb-3 border-b border-[#111827]/[0.08]">
+    <div className="fixed inset-0 bg-[#102A43]/75 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 my-auto border border-[#E2E8F0] shadow-2xl">
+        <div className="flex items-start justify-between pb-3 border-b border-[#E2E8F0]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0f766e]/10 text-[#0f766e] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#102A43]/10 text-[#102A43] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-[17px] font-semibold text-[#111827]">Verify Your IRCTC User ID</h3>
+              <h3 className="text-[17px] font-semibold text-[#172B4D]">Verify Your IRCTC User ID</h3>
               <p className="text-[12px] text-[#6b7487]">Required once before booking any ticket</p>
             </div>
           </div>
@@ -107,7 +107,7 @@ export default function IrctcVerifyModal({ currentUser, onClose, onVerified }) {
         {!challengeId ? (
           <form onSubmit={handleSendOtp} className="space-y-4">
             <div>
-              <label className="block text-[12px] font-medium text-[#111827] mb-1">
+              <label className="block text-[12px] font-medium text-[#172B4D] mb-1">
                 Enter Your IRCTC User ID
               </label>
               <input
@@ -116,7 +116,7 @@ export default function IrctcVerifyModal({ currentUser, onClose, onVerified }) {
                 value={irctcId}
                 onChange={(e) => setIrctcId(e.target.value)}
                 placeholder="e.g. aman_irctc99"
-                className="w-full h-10 bg-[#f5f7fa] border border-slate-300 rounded-lg px-3 text-[14px] font-mono text-[#111827]"
+                className="w-full h-10 bg-[#F8FAFC] border border-slate-300 rounded-lg px-3 text-[14px] font-mono text-[#172B4D]"
               />
               <p className="text-[11px] text-[#6b7487] mt-1">
                 We will send a 6-digit confirmation OTP to your registered email ({currentUser?.email}) to link your IRCTC ID.
@@ -127,14 +127,14 @@ export default function IrctcVerifyModal({ currentUser, onClose, onVerified }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="h-10 px-4 bg-[#eceff4] text-[#111827] text-[13px] font-medium rounded-lg cursor-pointer"
+                className="h-10 px-4 bg-[#eceff4] text-[#172B4D] text-[13px] font-medium rounded-lg cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={sending || !irctcId.trim()}
-                className="flex-1 h-10 bg-[#0f766e] hover:bg-[#115e59] text-white text-[13px] font-medium rounded-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="flex-1 h-10 bg-[#102A43] hover:bg-[#163656] text-white text-[13px] font-medium rounded-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {sending && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{sending ? 'Sending OTP...' : 'Send Verification OTP'}</span>
@@ -143,13 +143,13 @@ export default function IrctcVerifyModal({ currentUser, onClose, onVerified }) {
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="bg-[#f5f7fa] border border-slate-200 rounded-lg px-3 py-2 text-[12px]">
-              IRCTC User ID: <strong className="font-mono text-[#0f766e]">{irctcId}</strong> · OTP sent to{' '}
+            <div className="bg-[#F8FAFC] border border-slate-200 rounded-lg px-3 py-2 text-[12px]">
+              IRCTC User ID: <strong className="font-mono text-[#102A43]">{irctcId}</strong> · OTP sent to{' '}
               <span className="font-mono">{sentTo}</span>
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-[#111827] mb-1">
+              <label className="block text-[12px] font-medium text-[#172B4D] mb-1">
                 Enter 6-Digit Verification OTP
               </label>
               <input
@@ -159,7 +159,7 @@ export default function IrctcVerifyModal({ currentUser, onClose, onVerified }) {
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 placeholder="6-digit OTP code"
-                className="w-full h-10 bg-[#f5f7fa] border border-slate-300 rounded-lg px-3 text-[15px] font-mono tracking-[0.2em] text-[#111827]"
+                className="w-full h-10 bg-[#F8FAFC] border border-slate-300 rounded-lg px-3 text-[15px] font-mono tracking-[0.2em] text-[#172B4D]"
               />
             </div>
 
@@ -171,14 +171,14 @@ export default function IrctcVerifyModal({ currentUser, onClose, onVerified }) {
                   setOtpCode('');
                   setInfoMsg('');
                 }}
-                className="h-10 px-3 bg-[#eceff4] text-[#111827] text-[12px] font-medium rounded-lg cursor-pointer"
+                className="h-10 px-3 bg-[#eceff4] text-[#172B4D] text-[12px] font-medium rounded-lg cursor-pointer"
               >
                 Change ID
               </button>
               <button
                 type="submit"
                 disabled={verifying || otpCode.trim().length < 4}
-                className="flex-1 h-10 bg-[#0f766e] hover:bg-[#115e59] text-white text-[13px] font-medium rounded-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="flex-1 h-10 bg-[#102A43] hover:bg-[#163656] text-white text-[13px] font-medium rounded-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{verifying ? 'Verifying...' : 'Verify IRCTC ID & Continue'}</span>

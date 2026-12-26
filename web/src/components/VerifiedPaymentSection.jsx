@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Wallet, QrCode, ShieldCheck, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Wallet, QrCode, CreditCard, ShieldCheck, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { authApi, paymentsApi } from '../api';
 
 const DIGITAL_CHANNELS = [
@@ -37,6 +37,22 @@ export default function VerifiedPaymentSection({
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState(null);
   const [verifyError, setVerifyError] = useState('');
+  const [gatewayStatus, setGatewayStatus] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    paymentsApi
+      .getGatewayStatus()
+      .then((res) => {
+        if (!cancelled) setGatewayStatus(res);
+      })
+      .catch(() => {
+        if (!cancelled) setGatewayStatus({ razorpay_configured: false, mode: 'unconfigured' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setPaidAmountInput(numericAmount.toFixed(2));
@@ -50,6 +66,14 @@ export default function VerifiedPaymentSection({
         ready: hasSufficientWallet,
         payment_method: 'wallet',
         payment_app: 'Raftaar Wallet',
+        utr_number: '',
+        paid_amount: numericAmount.toFixed(2),
+      });
+    } else if (paymentMode === 'razorpay') {
+      onVerificationChange?.({
+        ready: Boolean(gatewayStatus?.razorpay_configured),
+        payment_method: 'razorpay',
+        payment_app: 'Razorpay Gateway',
         utr_number: '',
         paid_amount: numericAmount.toFixed(2),
       });
@@ -81,6 +105,7 @@ export default function VerifiedPaymentSection({
     verifyResult,
     utrInput,
     paidAmountInput,
+    gatewayStatus,
   ]);
 
   useEffect(() => {
@@ -130,14 +155,14 @@ export default function VerifiedPaymentSection({
   return (
     <div className="space-y-3">
       {/* Mode Switcher */}
-      <div className={`grid ${allowCash ? 'grid-cols-3' : 'grid-cols-2'} gap-2.5 text-[13px]`}>
+      <div className={`grid ${allowCash ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'} gap-2.5 text-[13px]`}>
         <button
           type="button"
           onClick={() => onPaymentModeChange('wallet')}
           className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
             paymentMode === 'wallet'
-              ? 'border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]'
-              : 'border-[#111827]/15 bg-white text-[#4b5565] hover:bg-[#f5f7fa]'
+              ? 'border-[#102A43] bg-[#F0F9FF] text-[#102A43]'
+              : 'border-[#E2E8F0] bg-white text-[#4b5565] hover:bg-[#F8FAFC]'
           }`}
         >
           <div className="font-semibold flex items-center gap-1.5">
@@ -151,18 +176,34 @@ export default function VerifiedPaymentSection({
 
         <button
           type="button"
+          onClick={() => onPaymentModeChange('razorpay')}
+          className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
+            paymentMode === 'razorpay'
+              ? 'border-[#102A43] bg-[#F0F9FF] text-[#102A43]'
+              : 'border-[#E2E8F0] bg-white text-[#4b5565] hover:bg-[#F8FAFC]'
+          }`}
+        >
+          <div className="font-semibold flex items-center gap-1.5">
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span>Razorpay</span>
+          </div>
+          <div className="text-[11px] opacity-85 mt-0.5">UPI, Cards &amp; NetBanking</div>
+        </button>
+
+        <button
+          type="button"
           onClick={() => onPaymentModeChange('digital')}
           className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
             paymentMode === 'digital'
-              ? 'border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]'
-              : 'border-[#111827]/15 bg-white text-[#4b5565] hover:bg-[#f5f7fa]'
+              ? 'border-[#102A43] bg-[#F0F9FF] text-[#102A43]'
+              : 'border-[#E2E8F0] bg-white text-[#4b5565] hover:bg-[#F8FAFC]'
           }`}
         >
           <div className="font-semibold flex items-center gap-1.5">
             <QrCode className="w-4 h-4 shrink-0" />
-            <span>UPI QR / Card</span>
+            <span>Direct UPI QR</span>
           </div>
-          <div className="text-[11px] opacity-85 mt-0.5">Pay &amp; Auto-Verify UTR</div>
+          <div className="text-[11px] opacity-85 mt-0.5">0% Fee &amp; UTR Verify</div>
         </button>
 
         {allowCash && (
@@ -171,8 +212,8 @@ export default function VerifiedPaymentSection({
             onClick={() => onPaymentModeChange('cash')}
             className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
               paymentMode === 'cash'
-                ? 'border-[#0f766e] bg-[#f0fdfa] text-[#0f766e]'
-                : 'border-[#111827]/15 bg-white text-[#4b5565] hover:bg-[#f5f7fa]'
+                ? 'border-[#102A43] bg-[#F0F9FF] text-[#102A43]'
+                : 'border-[#E2E8F0] bg-white text-[#4b5565] hover:bg-[#F8FAFC]'
             }`}
           >
             <div className="font-semibold">Pay Cash</div>
@@ -180,6 +221,52 @@ export default function VerifiedPaymentSection({
           </button>
         )}
       </div>
+
+      {/* Razorpay Gateway Info Panel */}
+      {paymentMode === 'razorpay' && (
+        <div
+          className={`p-3.5 rounded-xl border text-[12px] flex items-start gap-2.5 ${
+            gatewayStatus?.razorpay_configured
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          {gatewayStatus?.razorpay_configured ? (
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          )}
+          <div>
+            {gatewayStatus?.razorpay_configured ? (
+              <>
+                <div className="font-semibold">
+                  Razorpay Checkout Ready ({gatewayStatus.mode === 'live' ? 'Live' : 'Free Test Mode'})
+                </div>
+                <div>
+                  Click the confirm button below to open Razorpay Checkout and pay ₹{numericAmount.toFixed(2)} via UPI,
+                  Card, or NetBanking with instant HMAC verification.
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="font-semibold">Razorpay API Keys Not Configured</div>
+                <div>
+                  Add your free Razorpay Test keys (<code>RAZORPAY_KEY_ID</code> &amp;{' '}
+                  <code>RAZORPAY_KEY_SECRET</code>) in <code>backend/.env</code>, or switch to{' '}
+                  <button
+                    type="button"
+                    onClick={() => onPaymentModeChange('digital')}
+                    className="underline font-semibold cursor-pointer"
+                  >
+                    Direct UPI QR (0% Fee)
+                  </button>
+                  .
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Wallet Balance Verification Panel */}
       {paymentMode === 'wallet' && (
@@ -229,13 +316,13 @@ export default function VerifiedPaymentSection({
 
       {/* Digital Payment + QR + Automated UTR Cross-Verification */}
       {paymentMode === 'digital' && (
-        <div className="bg-[#f5f7fa] border border-[#111827]/[0.1] rounded-xl p-4 space-y-3">
+        <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-[#111827] flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#0f766e]" />
+            <span className="text-[12px] font-semibold text-[#172B4D] flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-[#102A43]" />
               Step 1: Choose Payment App &amp; Pay Exact Amount
             </span>
-            <span className="font-mono text-[13px] font-bold text-[#0f766e]">₹{numericAmount.toFixed(2)}</span>
+            <span className="font-mono text-[13px] font-bold text-[#102A43]">₹{numericAmount.toFixed(2)}</span>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -250,7 +337,7 @@ export default function VerifiedPaymentSection({
                 }}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                   paymentApp === ch.id
-                    ? 'bg-[#0b0d14] text-white border-[#0b0d14]'
+                    ? 'bg-[#102A43] text-white border-[#102A43]'
                     : 'bg-white text-[#4b5565] border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -263,7 +350,7 @@ export default function VerifiedPaymentSection({
             <div className="bg-white rounded-xl p-3 border border-slate-200 flex items-center gap-3">
               {loadingQr ? (
                 <div className="w-24 h-24 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                  <Loader2 className="w-5 h-5 animate-spin text-[#0f766e]" />
+                  <Loader2 className="w-5 h-5 animate-spin text-[#102A43]" />
                 </div>
               ) : qrData?.qr_data_url ? (
                 <img
@@ -273,12 +360,12 @@ export default function VerifiedPaymentSection({
                 />
               ) : null}
               <div className="text-[12px] space-y-1 min-w-0">
-                <div className="font-semibold text-[#111827]">Scan &amp; Pay via {paymentApp}</div>
-                <div className="font-mono text-[#0f766e] truncate">
+                <div className="font-semibold text-[#172B4D]">Scan &amp; Pay via {paymentApp}</div>
+                <div className="font-mono text-[#102A43] truncate">
                   UPI ID: {qrData?.admin_upi_id || '6202126937@mbk'}
                 </div>
                 <div className="text-[#4b5565]">
-                  Pay exact <span className="font-mono font-bold text-[#111827]">₹{numericAmount.toFixed(2)}</span> to{' '}
+                  Pay exact <span className="font-mono font-bold text-[#172B4D]">₹{numericAmount.toFixed(2)}</span> to{' '}
                   <span className="font-mono font-semibold">6202126937@mbk</span> and enter your 12-digit UTR
                   below to verify your payment.
                 </div>
@@ -286,7 +373,7 @@ export default function VerifiedPaymentSection({
             </div>
           ) : (
             <div className="bg-white rounded-xl p-3 border border-slate-200 text-[12px] text-[#4b5565]">
-              Pay <span className="font-mono font-bold text-[#111827]">₹{numericAmount.toFixed(2)}</span> via your Debit
+              Pay <span className="font-mono font-bold text-[#172B4D]">₹{numericAmount.toFixed(2)}</span> via your Debit
               / Credit Card or NetBanking and enter your 10–22 character Bank Transaction ID below.
             </div>
           )}
@@ -326,7 +413,7 @@ export default function VerifiedPaymentSection({
                   type="button"
                   disabled={verifying || !utrInput.trim()}
                   onClick={handleCrossVerify}
-                  className="h-9 px-3 bg-[#111827] hover:bg-[#1f2937] text-white text-[12px] font-semibold rounded-lg cursor-pointer disabled:opacity-50 shrink-0"
+                  className="h-9 px-3 bg-[#172B4D] hover:bg-[#1E3A5F] text-white text-[12px] font-semibold rounded-lg cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   {verifying ? 'Checking...' : 'Verify UTR'}
                 </button>

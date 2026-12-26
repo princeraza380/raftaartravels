@@ -3,6 +3,7 @@ import secrets
 from decimal import Decimal
 from datetime import datetime, timedelta
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
@@ -377,10 +378,24 @@ def _build_6day_availability(train, cls_avail, start_date, quota='GN', current_a
 @permission_classes([AllowAny])
 def search_stations_view(request):
     q = (request.GET.get('q') or '').strip()
-    total_stations = RailwayStation.objects.count()
+    try:
+        limit = max(10, min(60, int(request.GET.get('limit') or 35)))
+    except (TypeError, ValueError):
+        limit = 35
+
+    q_hash = hashlib.md5(q.lower().encode('utf-8')).hexdigest()[:12]
+    cache_key = f"rail:stations:{q_hash}:{limit}"
+    cached_payload = cache.get(cache_key)
+    if cached_payload is not None:
+        return Response(cached_payload)
+
+    total_stations = cache.get('rail:total_stations')
+    if total_stations is None:
+        total_stations = RailwayStation.objects.count()
+        cache.set('rail:total_stations', total_stations, 3600)
 
     if not q:
-        stations = list(RailwayStation.objects.order_by('priority', 'code')[:30])
+        stations = list(RailwayStation.objects.order_by('priority', 'code')[:limit])
     else:
         code_q, name_q = _parse_query_tokens(q)
         exact = list(RailwayStation.objects.filter(code__iexact=code_q))
@@ -388,28 +403,50 @@ def search_stations_view(request):
 
         starts = list(
             RailwayStation.objects.filter(
-                Q(code__istartswith=q) | Q(name__istartswith=name_q) | Q(city__istartswith=name_q)
+                Q(code__istartswith=code_q) | Q(name__istartswith=name_q) | Q(city__istartswith=name_q)
             ).exclude(id__in=seen).order_by('priority', 'code')[:25]
         )
         seen.update(s.id for s in starts)
 
-        contains = list(
-            RailwayStation.objects.filter(
-                Q(code__icontains=q)
-                | Q(name__icontains=name_q)
-                | Q(city__icontains=name_q)
-                | Q(state__icontains=name_q)
-            ).exclude(id__in=seen).order_by('priority', 'code')[:30]
+        contains_q = (
+            Q(code__icontains=code_q)
+            | Q(name__icontains=name_q)
+            | Q(city__icontains=name_q)
+            | Q(state__icontains=name_q)
         )
-        stations = (exact + starts + contains)[:50]
+        contains = list(
+            RailwayStation.objects.filter(contains_q).exclude(id__in=seen).order_by('priority', 'code')[:limit]
+        )
+        seen.update(s.id for s in contains)
+
+        # Multi-word matching (e.g. "kolkata howrah", "parasnath jn")
+        words = [w for w in name_q.replace(',', ' ').split() if len(w) >= 2]
+        multi_matches = []
+        if len(words) > 1:
+            multi_filter = Q()
+            for w in words:
+                multi_filter &= (
+                    Q(code__icontains=w)
+                    | Q(name__icontains=w)
+                    | Q(city__icontains=w)
+                    | Q(state__icontains=w)
+                )
+            multi_matches = list(
+                RailwayStation.objects.filter(multi_filter).exclude(id__in=seen).order_by('priority', 'code')[:20]
+            )
+
+        stations = (exact + starts + contains + multi_matches)[:limit]
 
     items = [
         {
-            'label': f"{s.name} ({s.code})",
-            'sublabel': f"{s.city}, {s.state}" + (f" · {s.zone}" if s.zone else ""),
+            'label': f"{s.name.title() if s.name.isupper() else s.name} ({s.code})",
+            'sublabel': (
+                f"{s.city.title() if s.city.isupper() else s.city}, {s.state}"
+                + (f" · {s.zone}" if s.zone else '')
+            ),
             'badge': s.code,
             'code': s.code,
-            'city': s.city,
+            'city': s.city.title() if s.city.isupper() else s.city,
             'state': s.state,
             'zone': s.zone,
         }
@@ -417,30 +454,53 @@ def search_stations_view(request):
     ]
 
     if q and len(q) >= 2 and is_railradar_configured():
-        rr_st = search_stations_lookup(q, limit=15)
+        rr_cache_key = f"rail:rr_st:{q_hash}"
+        rr_st = cache.get(rr_cache_key)
+        if rr_st is None:
+            rr_st = search_stations_lookup(q, limit=20)
+            if rr_st is not None:
+                cache.set(rr_cache_key, rr_st, 3600)
         if rr_st and isinstance(rr_st.get('data'), list):
             seen_codes = {it['code'] for it in items}
+            rr_codes = [
+                (rs.get('code') or '').strip().upper()
+                for rs in rr_st['data']
+                if (rs.get('code') or '').strip()
+            ]
+            db_enrich = {
+                s.code: s
+                for s in RailwayStation.objects.filter(code__in=rr_codes)
+            }
             for rs in rr_st['data']:
                 code = (rs.get('code') or '').strip().upper()
                 if not code or code in seen_codes:
                     continue
                 seen_codes.add(code)
+                db_s = db_enrich.get(code)
+                city = rs.get('city') or (db_s.city if db_s else '') or ''
+                state = (db_s.state if db_s else '') or 'India'
+                zone = (db_s.zone if db_s else '') or ''
+                sublabel = f"{city}, {state}" if city else f"Indian Railways ({state})"
+                if zone:
+                    sublabel += f" · {zone}"
                 items.append({
                     'label': f"{rs.get('name') or code} ({code})",
-                    'sublabel': rs.get('city') or 'Indian Railways Station (RailRadar)',
+                    'sublabel': sublabel,
                     'badge': code,
                     'code': code,
-                    'city': rs.get('city') or '',
-                    'state': 'India',
-                    'zone': '',
+                    'city': city,
+                    'state': state,
+                    'zone': zone,
                 })
 
-    return Response({
+    payload = {
         'count': len(items),
         'total_stations': total_stations,
         'results': RailwayStationSerializer(stations, many=True).data,
-        'items': items,
-    })
+        'items': items[:limit],
+    }
+    cache.set(cache_key, payload, 300)
+    return Response(payload)
 
 
 @api_view(['GET'])
@@ -1132,11 +1192,56 @@ def railradar_status_view(request):
     })
 
 
+def _normalize_railradar_route(raw_route):
+    """Normalize RailRadar route stops into unified route_stops dictionaries."""
+    stops = []
+    for idx, st in enumerate(raw_route or [], start=1):
+        station_info = st.get('station') if isinstance(st.get('station'), dict) else {}
+        code = (station_info.get('code') or st.get('stationCode') or '').strip().upper()
+        name = (station_info.get('name') or st.get('stationName') or code).strip()
+        if not code:
+            continue
+        stops.append({
+            'sequence': st.get('sequence') or idx,
+            'code': code,
+            'name': name,
+            'arrival': st.get('arrival') or 'Source',
+            'departure': st.get('departure') or 'Dest',
+            'halt_min': st.get('haltMinutes') if st.get('haltMinutes') is not None else 0,
+            'day': st.get('departureDay') or st.get('arrivalDay') or 1,
+            'distance_km': round(float(st.get('distance') or 0), 1),
+            'platform': st.get('platform') or '—',
+        })
+    return stops
+
+
+def _slice_journey_stops(route_stops, from_code, to_code):
+    """Return the ordered intermediate stops from from_code to to_code (inclusive)."""
+    if not route_stops or not from_code or not to_code:
+        return route_stops
+    f_up = from_code.strip().upper()
+    t_up = to_code.strip().upper()
+    start_idx = next((i for i, s in enumerate(route_stops) if (s.get('code') or '').upper() == f_up), None)
+    end_idx = next((i for i, s in enumerate(route_stops) if (s.get('code') or '').upper() == t_up), None)
+    if start_idx is not None and end_idx is not None and start_idx <= end_idx:
+        return route_stops[start_idx : end_idx + 1]
+    return route_stops
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def train_schedule_view(request, train_number):
+    from_code = (request.GET.get('from') or '').strip().upper()
+    to_code = (request.GET.get('to') or '').strip().upper()
+
     train = Train.objects.filter(train_number=train_number).first()
-    rr_details = fetch_train_details(train_number)
+    rr_cache_key = f"rail:rr_train_details:{train_number}"
+    rr_details = cache.get(rr_cache_key)
+    if rr_details is None and is_railradar_configured():
+        rr_details = fetch_train_details(train_number)
+        if rr_details is not None:
+            cache.set(rr_cache_key, rr_details, 900)
+
     if rr_details and isinstance(rr_details.get('data'), dict):
         d = rr_details['data']
         base_payload = TrainSerializer(train).data if train else {
@@ -1146,6 +1251,12 @@ def train_schedule_view(request, train_number):
             'running_days': (d.get('train') or {}).get('runDays') or [],
             'distance_km': (d.get('train') or {}).get('distance') or 0,
         }
+        normalized_stops = _normalize_railradar_route(d.get('route') or [])
+        if normalized_stops:
+            base_payload['route_stops'] = normalized_stops
+        base_payload['journey_stops'] = _slice_journey_stops(
+            base_payload.get('route_stops') or [], from_code, to_code
+        )
         base_payload['railradar_coaches'] = (d.get('train') or {}).get('coachPosition') or ''
         base_payload['railradar_route'] = d.get('route') or []
         base_payload['source'] = 'railradar'
@@ -1154,6 +1265,9 @@ def train_schedule_view(request, train_number):
     if not train:
         return Response({'error': 'Train not found'}, status=status.HTTP_404_NOT_FOUND)
     payload = TrainSerializer(train).data
+    payload['journey_stops'] = _slice_journey_stops(
+        payload.get('route_stops') or [], from_code, to_code
+    )
     payload['source'] = 'local_schedule'
     return Response(payload)
 

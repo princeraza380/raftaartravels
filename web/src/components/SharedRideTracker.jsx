@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Car, ShieldAlert, Radio } from 'lucide-react';
 import { ridesApi } from '../api';
 
@@ -21,8 +21,8 @@ export default function SharedRideTracker({ shareToken }) {
   if (error) {
     return (
       <div className="max-w-lg mx-auto px-6 py-16 text-center">
-        <div className="bg-white rounded-2xl border border-[#111827]/[0.1] p-8 space-y-2">
-          <h2 className="text-[18px] font-medium text-[#111827]">Trip unavailable</h2>
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 space-y-2">
+          <h2 className="text-[18px] font-medium text-[#172B4D]">Trip unavailable</h2>
           <p className="text-[13px] text-[#6b7487]">{error}</p>
         </div>
       </div>
@@ -39,8 +39,8 @@ export default function SharedRideTracker({ shareToken }) {
 
   return (
     <div className="max-w-xl mx-auto px-6 py-10 space-y-5 rt-enter">
-      <div className="bg-white rounded-2xl border border-[#111827]/[0.1] overflow-hidden">
-        <div className="bg-[#0b0d14] text-[#eef0f5] px-5 py-4 flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+        <div className="bg-[#102A43] text-[#eef0f5] px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2 text-[13px] font-medium">
             <Radio className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
             <span>Live shared trip</span>
@@ -56,12 +56,12 @@ export default function SharedRideTracker({ shareToken }) {
             </div>
           )}
 
-          <div className="flex items-center justify-between pb-3 border-b border-[#111827]/[0.08]">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
             <div>
               <span className="text-[12px] text-[#6b7487] block">{ride.travel_mode_display}</span>
-              <span className="text-[15px] font-medium text-[#111827]">{ride.ride_type_display}</span>
+              <span className="text-[15px] font-medium text-[#172B4D]">{ride.ride_type_display}</span>
             </div>
-            <span className="text-[13px] font-medium text-[#0f766e] bg-[#f0fdfa] px-3 py-1 rounded-md">
+            <span className="text-[13px] font-medium text-[#102A43] bg-[#F0F9FF] px-3 py-1 rounded-md">
               {ride.status_display}
             </span>
           </div>
@@ -78,10 +78,10 @@ export default function SharedRideTracker({ shareToken }) {
           </div>
 
           {ride.driver_name && (
-            <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.06] flex items-center justify-between text-[13px]">
+            <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#172B4D]/[0.06] flex items-center justify-between text-[13px]">
               <div className="flex items-center gap-2.5">
                 <Car className="w-4 h-4 text-[#4b5565]" strokeWidth={1.5} />
-                <span className="font-medium text-[#111827]">{ride.driver_name}</span>
+                <span className="font-medium text-[#172B4D]">{ride.driver_name}</span>
               </div>
               <span className="font-mono text-[#4b5565]">
                 {ride.driver_vehicle?.model_name} · {ride.driver_vehicle?.registration}

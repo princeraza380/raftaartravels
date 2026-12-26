@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   BarChart3,
   TrendingUp,
@@ -32,16 +32,16 @@ export function DatasetBreakdownCard({
   );
 
   return (
-    <div className="bg-white p-5 rounded-xl border border-[#111827]/[0.08] space-y-4">
+    <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Icon className="w-4 h-4 text-[#0f766e] flex-shrink-0" strokeWidth={1.6} />
+          <Icon className="w-4 h-4 text-[#102A43] flex-shrink-0" strokeWidth={1.6} />
           <div className="min-w-0">
-            <h3 className="text-[14px] font-medium text-[#111827] truncate">{title}</h3>
+            <h3 className="text-[14px] font-medium text-[#172B4D] truncate">{title}</h3>
             {subtitle && <p className="text-[11px] text-[#6b7487] truncate">{subtitle}</p>}
           </div>
         </div>
-        <span className="font-mono text-[11px] text-[#4b5565] bg-[#f5f7fa] border border-[#111827]/[0.06] px-2 py-0.5 rounded-md whitespace-nowrap tabular-nums">
+        <span className="font-mono text-[11px] text-[#4b5565] bg-[#F8FAFC] border border-[#172B4D]/[0.06] px-2 py-0.5 rounded-md whitespace-nowrap tabular-nums">
           {metric === 'amount' && totalAmount > 0
             ? `₹${totalAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })} · ${totalCount}`
             : `${totalCount} total`}
@@ -49,7 +49,7 @@ export function DatasetBreakdownCard({
       </div>
 
       {safeItems.length === 0 ? (
-        <div className="py-6 text-center text-[12px] text-[#6b7487] bg-[#f5f7fa]/60 rounded-lg border border-dashed border-[#111827]/[0.08]">
+        <div className="py-6 text-center text-[12px] text-[#6b7487] bg-[#F8FAFC]/60 rounded-lg border border-dashed border-[#E2E8F0]">
           {emptyText}
         </div>
       ) : (
@@ -63,11 +63,11 @@ export function DatasetBreakdownCard({
             return (
               <div key={item.key || item.label} className="space-y-1">
                 <div className="flex justify-between text-[12px] gap-2">
-                  <span className="font-medium text-[#111827] truncate">
+                  <span className="font-medium text-[#172B4D] truncate">
                     {item.label}{' '}
                     <span className="text-[#6b7487] font-mono">({item.count})</span>
                   </span>
-                  <span className="font-mono font-medium text-[#111827] tabular-nums whitespace-nowrap">
+                  <span className="font-mono font-medium text-[#172B4D] tabular-nums whitespace-nowrap">
                     {metric === 'amount' && Number(item.amount || 0) > 0
                       ? `₹${Number(item.amount).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
                       : `${item.count}`}
@@ -76,7 +76,7 @@ export function DatasetBreakdownCard({
                 <div className="h-2.5 w-full bg-[#eceff4] rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-300"
-                    style={{ width: `${pct}%`, backgroundColor: item.color || '#0f766e' }}
+                    style={{ width: `${pct}%`, backgroundColor: item.color || '#102A43' }}
                   />
                 </div>
               </div>
@@ -92,17 +92,17 @@ function DailyTrendCard({ dailySeries = [] }) {
   const maxDailyAmt = Math.max(1, ...dailySeries.map((d) => Number(d.amount || 0)));
 
   return (
-    <div className="bg-white p-5 rounded-xl border border-[#111827]/[0.08] space-y-4">
+    <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-[#0f766e]" strokeWidth={1.6} />
-          <h3 className="text-[14px] font-medium text-[#111827]">Daily Transaction Trend</h3>
+          <TrendingUp className="w-4 h-4 text-[#102A43]" strokeWidth={1.6} />
+          <h3 className="text-[14px] font-medium text-[#172B4D]">Daily Transaction Trend</h3>
         </div>
         <span className="font-mono text-[11px] text-[#6b7487]">{dailySeries.length}d window</span>
       </div>
 
       {dailySeries.length === 0 ? (
-        <div className="h-32 flex items-center justify-center text-[12px] text-[#6b7487] bg-[#f5f7fa]/60 rounded-lg border border-dashed border-[#111827]/[0.08]">
+        <div className="h-32 flex items-center justify-center text-[12px] text-[#6b7487] bg-[#F8FAFC]/60 rounded-lg border border-dashed border-[#E2E8F0]">
           No transaction trend data yet.
         </div>
       ) : (
@@ -116,7 +116,7 @@ function DailyTrendCard({ dailySeries = [] }) {
                 </span>
                 <div className="w-full max-w-[34px] bg-[#eceff4] rounded-t-md h-24 flex items-end overflow-hidden">
                   <div
-                    className="w-full bg-[#0f766e] rounded-t-md transition-all duration-300"
+                    className="w-full bg-[#102A43] rounded-t-md transition-all duration-300"
                     style={{ height: `${hPct}%` }}
                   />
                 </div>

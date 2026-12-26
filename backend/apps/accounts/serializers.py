@@ -6,9 +6,10 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
-            'phone', 'phone_verified', 'role', 'wallet_balance', 'is_verified', 'status',
+            'phone', 'phone_verified', 'firebase_uid', 'role', 'wallet_balance', 'is_verified', 'status',
+            'preferred_language', 'profile_photo_url', 'saved_addresses',
             'irctc_user_id', 'irctc_verified', 'irctc_verified_at',
-            'saved_passengers', 'created_at',
+            'saved_passengers', 'created_at', 'last_login',
         ]
 
 class WalletTransactionSerializer(serializers.ModelSerializer):

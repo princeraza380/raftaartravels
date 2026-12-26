@@ -9,7 +9,7 @@ import qrcode
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, authentication_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
@@ -118,7 +118,28 @@ def _build_auth_response(user):
     }
 
 
+def _find_active_user_by_phone(uid, normalized_phone):
+    """Look up an active user by Firebase UID, indexed E.164 phone, or trailing 10 digits."""
+    if uid:
+        user = User.objects.filter(firebase_uid=uid, is_active=True).first()
+        if user:
+            return user
+    if not normalized_phone:
+        return None
+    user = User.objects.filter(phone=normalized_phone, is_active=True).first()
+    if user:
+        return user
+    local_10 = normalized_phone[-10:] if len(normalized_phone) >= 10 else normalized_phone
+    candidates = User.objects.filter(is_active=True, phone__isnull=False).exclude(phone='')
+    for cand in candidates:
+        cand_norm = normalize_e164_phone(cand.phone)
+        if cand_norm == normalized_phone or (local_10 and cand_norm.endswith(local_10)):
+            return cand
+    return None
+
+
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def register_view(request):
     data = request.data
@@ -132,7 +153,7 @@ def register_view(request):
 
     if not email:
         return Response({'error': 'Email is required'}, status=status.HTTP_400_BAD_REQUEST)
-    if not password or len(password) < 6:
+    if not password.strip() or len(password) < 6:
         return Response({'error': 'Password must be at least 6 characters'}, status=status.HTTP_400_BAD_REQUEST)
 
     if role not in ('customer', 'driver'):
@@ -141,67 +162,82 @@ def register_view(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
+    license_number = (data.get('license_number') or '').strip()
+    vehicle_model = (data.get('vehicle_model') or '').strip()
+    vehicle_reg = (data.get('vehicle_reg') or '').strip()
+    if role == 'driver' and (not license_number or not vehicle_model or not vehicle_reg):
+        return Response(
+            {'error': 'License number, vehicle model, and registration plate are required for driver signup.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     if User.objects.filter(email__iexact=email).exists():
         return Response({'error': 'An account with this email already exists'}, status=status.HTTP_400_BAD_REQUEST)
 
     normalized_phone = normalize_e164_phone(phone) if phone else ''
+    if normalized_phone and _find_active_user_by_phone('', normalized_phone):
+        return Response({'error': 'An account with this mobile number already exists'}, status=status.HTTP_400_BAD_REQUEST)
+
     firebase_id_token = (data.get('firebase_id_token') or '').strip()
     verified_fb = None
 
-    if is_firebase_configured() or firebase_id_token:
-        if not normalized_phone:
-            return Response({'error': 'A valid mobile number is required for OTP verification.'}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            verified_fb = verify_firebase_phone_id_token(
-                firebase_id_token,
-                purpose='register',
-                expected_phone=normalized_phone,
-                max_auth_age_seconds=600,
-                consume_single_use=True,
+    with transaction.atomic():
+        if firebase_id_token:
+            if not normalized_phone:
+                return Response({'error': 'A valid mobile number is required for OTP verification.'}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                verified_fb = verify_firebase_phone_id_token(
+                    firebase_id_token,
+                    purpose='register',
+                    expected_phone=normalized_phone,
+                    max_auth_age_seconds=600,
+                    consume_single_use=True,
+                )
+                normalized_phone = verified_fb['phone_number']
+            except FirebaseAuthError as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+            if _find_active_user_by_phone(verified_fb['uid'], normalized_phone):
+                return Response({'error': 'An account with this mobile number already exists'}, status=status.HTTP_400_BAD_REQUEST)
+
+        base_user = username or 'user'
+        counter = 1
+        while User.objects.filter(username=username).exists():
+            username = f"{base_user}{counter}"
+            counter += 1
+
+        now = timezone.now()
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            role=role,
+            phone=normalized_phone or phone,
+            firebase_uid=verified_fb['uid'] if verified_fb else '',
+            phone_verified=bool(verified_fb),
+            phone_verified_at=now if verified_fb else None,
+            first_name=first_name,
+            last_name=last_name,
+            is_verified=True,
+            status='active',
+            last_login=now,
+        )
+
+        if role == 'customer':
+            CustomerProfile.objects.create(user=user)
+        elif role == 'driver':
+            driver = Driver.objects.create(
+                user=user,
+                license_number=license_number,
+                service_region=(data.get('service_region') or 'Delhi NCR').strip(),
+                is_available=True,
             )
-            normalized_phone = verified_fb['phone_number']
-        except FirebaseAuthError as exc:
-            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-    if normalized_phone and User.objects.filter(phone=normalized_phone).exists():
-        return Response({'error': 'An account with this mobile number already exists'}, status=status.HTTP_400_BAD_REQUEST)
-
-    base_user = username or 'user'
-    counter = 1
-    while User.objects.filter(username=username).exists():
-        username = f"{base_user}{counter}"
-        counter += 1
-
-    user = User.objects.create_user(
-        username=username,
-        email=email,
-        password=password,
-        role=role,
-        phone=normalized_phone or phone,
-        firebase_uid=verified_fb['uid'] if verified_fb else '',
-        phone_verified=bool(verified_fb),
-        phone_verified_at=timezone.now() if verified_fb else None,
-        first_name=first_name,
-        last_name=last_name,
-        is_verified=True,
-        status='active',
-    )
-
-    if role == 'customer':
-        CustomerProfile.objects.create(user=user)
-    elif role == 'driver':
-        driver = Driver.objects.create(
-            user=user,
-            license_number=data.get('license_number', 'DL-2026-9871'),
-            service_region=data.get('service_region', 'Delhi NCR'),
-            is_available=True,
-        )
-        Vehicle.objects.create(
-            driver=driver,
-            vehicle_type=data.get('vehicle_type', 'cab_economy'),
-            model_name=data.get('vehicle_model', 'Maruti Suzuki Dzire'),
-            registration_reference=data.get('vehicle_reg', 'DL-01-AB-8822'),
-        )
+            Vehicle.objects.create(
+                driver=driver,
+                vehicle_type=data.get('vehicle_type', 'cab_economy'),
+                model_name=vehicle_model,
+                registration_reference=vehicle_reg,
+            )
 
     payload = _build_auth_response(user)
     payload['message'] = 'Account created successfully'
@@ -250,6 +286,7 @@ def _dispatch_admin_2fa_code(user, otp_obj, is_wrong_code_alert=False):
 
 
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def login_view(request):
     data = request.data
@@ -333,15 +370,19 @@ def login_view(request):
             **({} if has_question else _sandbox_otp_extra(otp_obj.code)),
         })
 
+    update_fields = ['last_login']
+    user.last_login = timezone.now()
     if user.failed_login_attempts or user.login_locked_until:
         user.failed_login_attempts = 0
         user.login_locked_until = None
-        user.save(update_fields=['failed_login_attempts', 'login_locked_until'])
+        update_fields.extend(['failed_login_attempts', 'login_locked_until'])
+    user.save(update_fields=update_fields)
 
     return Response(_build_auth_response(user))
 
 
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def phone_login_view(request):
     """Authenticate an existing User or Driver via verified Firebase Phone Auth ID token."""
@@ -361,22 +402,26 @@ def phone_login_view(request):
 
     normalized_phone = verified['phone_number']
     uid = verified['uid']
-    local_10 = normalized_phone[-10:] if len(normalized_phone) >= 10 else normalized_phone
-
-    user = User.objects.filter(firebase_uid=uid, is_active=True).first()
-    if not user:
-        candidates = User.objects.filter(is_active=True, phone__isnull=False).exclude(phone='')
-        for cand in candidates:
-            if normalize_e164_phone(cand.phone) == normalized_phone or (
-                local_10 and normalize_e164_phone(cand.phone).endswith(local_10)
-            ):
-                user = cand
-                break
+    user = _find_active_user_by_phone(uid, normalized_phone)
 
     if not user or getattr(user, 'status', 'active') != 'active':
         return Response(
             {'error': 'No active account found for this mobile number. Please create an account first.'},
             status=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    _clear_expired_lock_if_needed(user)
+    if user.is_login_locked():
+        return Response(
+            {
+                'error': (
+                    f"Account is temporarily blocked due to 3 failed login attempts. "
+                    f"Try again or use Forgot Password OTP verification in {user.lock_remaining_text()}."
+                ),
+                'code': 'account_locked',
+                'locked_until': user.login_locked_until.isoformat(),
+            },
+            status=status.HTTP_423_LOCKED,
         )
 
     if expected_role:
@@ -402,7 +447,8 @@ def phone_login_view(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    update_fields = []
+    update_fields = ['last_login']
+    user.last_login = timezone.now()
     if not user.firebase_uid:
         user.firebase_uid = uid
         update_fields.append('firebase_uid')
@@ -410,8 +456,11 @@ def phone_login_view(request):
         user.phone_verified = True
         user.phone_verified_at = timezone.now()
         update_fields.extend(['phone_verified', 'phone_verified_at'])
-    if update_fields:
-        user.save(update_fields=update_fields)
+    if user.failed_login_attempts or user.login_locked_until:
+        user.failed_login_attempts = 0
+        user.login_locked_until = None
+        update_fields.extend(['failed_login_attempts', 'login_locked_until'])
+    user.save(update_fields=update_fields)
 
     log_audit(
         actor=user,
@@ -420,10 +469,6 @@ def phone_login_view(request):
         resource_id=str(user.id),
         details={'phone': _mask_phone(normalized_phone)},
     )
-    if user.failed_login_attempts or user.login_locked_until:
-        user.failed_login_attempts = 0
-        user.login_locked_until = None
-        user.save(update_fields=['failed_login_attempts', 'login_locked_until'])
 
     return Response(_build_auth_response(user))
 
@@ -491,10 +536,13 @@ def verify_admin_2fa_view(request):
 
     otp_obj.is_used = True
     otp_obj.save(update_fields=['is_used'])
+    update_fields = ['last_login']
+    user.last_login = timezone.now()
     if user.failed_login_attempts or user.login_locked_until:
         user.failed_login_attempts = 0
         user.login_locked_until = None
-        user.save(update_fields=['failed_login_attempts', 'login_locked_until'])
+        update_fields.extend(['failed_login_attempts', 'login_locked_until'])
+    user.save(update_fields=update_fields)
     log_audit(
         actor=user,
         action='ADMIN_2FA_VERIFIED',
@@ -532,6 +580,7 @@ def resend_admin_2fa_view(request):
 
 
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def forgot_password_view(request):
     """Send 6-digit verification code to registered email ID for User, Driver, or Admin."""
@@ -622,6 +671,7 @@ def forgot_password_view(request):
 
 
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def reset_password_view(request):
     """Verify emailed OTP code and set a new password for User, Driver, or Admin."""
@@ -689,6 +739,7 @@ def reset_password_view(request):
 
 
 @api_view(['POST'])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def reset_password_phone_view(request):
     """Reset password for User or Driver using a verified Firebase Phone Auth ID token."""
@@ -715,17 +766,7 @@ def reset_password_phone_view(request):
 
     normalized_phone = verified['phone_number']
     uid = verified['uid']
-    local_10 = normalized_phone[-10:] if len(normalized_phone) >= 10 else normalized_phone
-
-    user = User.objects.filter(firebase_uid=uid, is_active=True).first()
-    if not user:
-        candidates = User.objects.filter(is_active=True, phone__isnull=False).exclude(phone='')
-        for cand in candidates:
-            if normalize_e164_phone(cand.phone) == normalized_phone or (
-                local_10 and normalize_e164_phone(cand.phone).endswith(local_10)
-            ):
-                user = cand
-                break
+    user = _find_active_user_by_phone(uid, normalized_phone)
 
     if not user or getattr(user, 'status', 'active') != 'active':
         return Response({'error': 'No active account found for this mobile number.'}, status=status.HTTP_404_NOT_FOUND)
@@ -778,6 +819,23 @@ def reset_password_phone_view(request):
         details={'role': user.role, 'phone': _mask_phone(normalized_phone)},
     )
     return Response({'message': 'Password updated successfully! You can now sign in with your new password.'})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticatedUser])
+def logout_view(request):
+    """Invalidate all active Bearer tokens for the current user by bumping token_version."""
+    user = request.user
+    user.token_version = int(getattr(user, 'token_version', 1) or 1) + 1
+    user.save(update_fields=['token_version'])
+    log_audit(
+        actor=user,
+        action='USER_LOGOUT',
+        resource_type='User',
+        resource_id=str(user.id),
+        details={'role': user.role},
+    )
+    return Response({'message': 'Signed out successfully.'})
 
 
 @api_view(['GET'])
@@ -1055,3 +1113,212 @@ def master_passengers_view(request):
         user.saved_passengers = cleaned
         user.save(update_fields=['saved_passengers'])
     return Response({'passengers': user.saved_passengers or []})
+
+
+SUPPORTED_LANGUAGES = {'en', 'hi', 'or', 'bn', 'ta', 'te', 'mr', 'gu', 'kn', 'ml', 'pa', 'ur'}
+
+
+@api_view(['GET', 'PATCH'])
+@permission_classes([IsAuthenticatedUser])
+def profile_view(request):
+    """Get or securely update the currently authenticated user's profile, saved addresses, and language preference."""
+    user = request.user
+
+    if request.method == 'PATCH':
+        data = request.data
+        update_fields = []
+
+        if 'first_name' in data:
+            user.first_name = str(data.get('first_name') or '').strip()[:60]
+            update_fields.append('first_name')
+
+        if 'last_name' in data:
+            user.last_name = str(data.get('last_name') or '').strip()[:60]
+            update_fields.append('last_name')
+
+        if 'phone' in data:
+            raw_phone = str(data.get('phone') or '').strip()
+            if raw_phone:
+                norm_phone = normalize_e164_phone(raw_phone)
+                if not norm_phone:
+                    return Response({'error': 'Enter a valid 10-digit or E.164 mobile number.'}, status=status.HTTP_400_BAD_REQUEST)
+                conflict = _find_active_user_by_phone('', norm_phone)
+                if conflict and conflict.id != user.id:
+                    return Response({'error': 'This mobile number is already linked to another account.'}, status=status.HTTP_400_BAD_REQUEST)
+                if norm_phone != (user.phone or ''):
+                    user.phone = norm_phone
+                    user.phone_verified = False
+                    user.phone_verified_at = None
+                    update_fields.extend(['phone', 'phone_verified', 'phone_verified_at'])
+            else:
+                user.phone = ''
+                user.phone_verified = False
+                user.phone_verified_at = None
+                update_fields.extend(['phone', 'phone_verified', 'phone_verified_at'])
+
+        if 'profile_photo_url' in data:
+            photo = str(data.get('profile_photo_url') or '').strip()
+            if photo and not (
+                photo.startswith(('https://', 'http://'))
+                or photo.startswith(('data:image/png;base64,', 'data:image/jpeg;base64,', 'data:image/webp;base64,'))
+            ):
+                return Response({'error': 'Invalid profile photo format.'}, status=status.HTTP_400_BAD_REQUEST)
+            if len(photo) > 350000:
+                return Response({'error': 'Profile photo is too large (max ~250KB).'}, status=status.HTTP_400_BAD_REQUEST)
+            user.profile_photo_url = photo
+            update_fields.append('profile_photo_url')
+
+        if 'saved_addresses' in data:
+            raw_addrs = data.get('saved_addresses')
+            if not isinstance(raw_addrs, list):
+                return Response({'error': 'saved_addresses must be a list.'}, status=status.HTTP_400_BAD_REQUEST)
+            cleaned_addrs = []
+            for addr in raw_addrs[:10]:
+                if isinstance(addr, dict) and (addr.get('address') or '').strip():
+                    cleaned_addrs.append({
+                        'label': str(addr.get('label') or 'Home').strip()[:30],
+                        'address': str(addr.get('address') or '').strip()[:240],
+                        'city': str(addr.get('city') or '').strip()[:60],
+                        'pincode': str(addr.get('pincode') or '').strip()[:12],
+                    })
+            user.saved_addresses = cleaned_addrs
+            update_fields.append('saved_addresses')
+
+        if 'preferred_language' in data:
+            lang = str(data.get('preferred_language') or 'en').strip().lower()
+            if lang not in SUPPORTED_LANGUAGES:
+                return Response({'error': f"Unsupported language '{lang}'."}, status=status.HTTP_400_BAD_REQUEST)
+            user.preferred_language = lang
+            update_fields.append('preferred_language')
+            if hasattr(user, 'customer_profile'):
+                user.customer_profile.preferred_language = lang
+                user.customer_profile.save(update_fields=['preferred_language'])
+
+        if update_fields:
+            user.save(update_fields=list(dict.fromkeys(update_fields)))
+            log_audit(
+                actor=user,
+                action='USER_PROFILE_UPDATED',
+                resource_type='User',
+                resource_id=str(user.id),
+                details={'updated_fields': list(dict.fromkeys(update_fields))},
+            )
+
+    driver_profile = None
+    if user.role == 'driver' and hasattr(user, 'driver_profile'):
+        driver_profile = DriverSerializer(user.driver_profile).data
+
+    return Response({
+        'user': UserSerializer(user).data,
+        'driver_profile': driver_profile,
+        'message': 'Profile updated successfully.' if request.method == 'PATCH' else '',
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticatedUser])
+def change_password_view(request):
+    """Change password for the currently authenticated user after verifying current password."""
+    user = request.user
+    current_password = request.data.get('current_password') or ''
+    new_password = request.data.get('new_password') or ''
+    confirm_password = request.data.get('confirm_password')
+
+    if not current_password or not new_password:
+        return Response({'error': 'Current password and new password are required.'}, status=status.HTTP_400_BAD_REQUEST)
+    if not user.check_password(current_password):
+        return Response({'error': 'Current password is incorrect.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(new_password.strip()) < 6:
+        return Response({'error': 'New password must be at least 6 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+    if confirm_password is not None and new_password != confirm_password:
+        return Response({'error': 'New password and confirm password do not match.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    user.set_password(new_password)
+    user.token_version = int(getattr(user, 'token_version', 1) or 1) + 1
+    user.save(update_fields=['password', 'token_version'])
+
+    log_audit(
+        actor=user,
+        action='USER_PASSWORD_CHANGED',
+        resource_type='User',
+        resource_id=str(user.id),
+        details={'role': user.role},
+    )
+
+    return Response({
+        'message': 'Password changed successfully.',
+        'token': create_auth_token(user),
+        'user': UserSerializer(user).data,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticatedUser])
+def user_notifications_view(request):
+    """Return real notifications addressed to the currently authenticated user."""
+    from django.db.models import Q
+    from apps.notifications.models import NotificationOutbox
+
+    user = request.user
+    q_filter = Q()
+    if user.email:
+        q_filter |= Q(recipient__iexact=user.email)
+    if user.phone:
+        q_filter |= Q(recipient__icontains=user.phone[-10:])
+
+    if not q_filter:
+        return Response({'notifications': []})
+
+    items = NotificationOutbox.objects.filter(q_filter).order_by('-created_at')[:30]
+    return Response({
+        'notifications': [
+            {
+                'id': n.id,
+                'channel': n.channel,
+                'template': n.template,
+                'title': n.title,
+                'body': n.body,
+                'status': n.status,
+                'created_at': n.created_at.isoformat(),
+            }
+            for n in items
+        ]
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticatedUser])
+def user_payment_history_view(request):
+    """Return combined wallet transactions and gateway/booking payments for the authenticated user."""
+    from django.db.models import Q
+    from apps.payments.models import Payment
+
+    user = request.user
+    wallet_txs = WalletTransaction.objects.filter(user=user).order_by('-created_at')[:30]
+    gateway_payments = Payment.objects.filter(
+        Q(user=user) | Q(booking__customer=user) | Q(rail_booking__customer=user) | Q(ride__customer=user)
+    ).select_related('booking', 'rail_booking', 'ride').order_by('-created_at')[:30]
+
+    return Response({
+        'wallet_transactions': WalletTransactionSerializer(wallet_txs, many=True).data,
+        'gateway_payments': [
+            {
+                'id': p.id,
+                'purpose': p.purpose,
+                'provider': p.provider,
+                'provider_order_id': p.provider_order_id,
+                'provider_payment_id': p.provider_payment_id or '',
+                'amount': str(p.amount),
+                'currency': p.currency,
+                'status': p.status,
+                'reference': (
+                    p.booking.booking_reference if p.booking
+                    else p.rail_booking.pnr_number if p.rail_booking
+                    else p.ride.ride_reference if p.ride
+                    else p.provider_order_id
+                ),
+                'created_at': p.created_at.isoformat(),
+            }
+            for p in gateway_payments
+        ],
+    })

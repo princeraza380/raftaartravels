@@ -11,7 +11,7 @@ class User(AbstractUser):
         ('admin', 'Administrator'),
     ]
     
-    phone = models.CharField(max_length=20, blank=True, null=True)
+    phone = models.CharField(max_length=20, blank=True, null=True, db_index=True)
     firebase_uid = models.CharField(max_length=128, blank=True, default='', db_index=True)
     phone_verified = models.BooleanField(default=False)
     phone_verified_at = models.DateTimeField(null=True, blank=True)
@@ -27,6 +27,9 @@ class User(AbstractUser):
     irctc_user_id = models.CharField(max_length=40, blank=True, default='')
     irctc_verified = models.BooleanField(default=False)
     irctc_verified_at = models.DateTimeField(null=True, blank=True)
+    preferred_language = models.CharField(max_length=10, default='en')
+    profile_photo_url = models.TextField(blank=True, default='')
+    saved_addresses = models.JSONField(default=list, blank=True)
     saved_passengers = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Navigation,
   Star,
@@ -141,9 +141,9 @@ export default function LocalRides() {
   return (
     <div className="max-w-7xl mx-auto px-6 py-8 space-y-6 rt-enter">
       {/* Calm Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[#111827]/[0.08]">
+      <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
         <div>
-          <h1 className="text-[28px] font-medium tracking-tight text-[#111827]">
+          <h1 className="text-[28px] font-medium tracking-tight text-[#172B4D]">
             Local on-demand rides
           </h1>
           <p className="text-[14px] text-[#4b5565]">
@@ -164,11 +164,11 @@ export default function LocalRides() {
         {/* Left: Request Form */}
         <div className="lg:col-span-5">
           <div
-            className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] space-y-5"
+            className="bg-white rounded-2xl p-6 border border-[#E2E8F0] space-y-5"
             style={{ boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}
           >
-            <h2 className="text-[16px] font-medium text-[#111827] flex items-center gap-2">
-              <Navigation className="w-4 h-4 text-[#0f766e]" strokeWidth={1.5} />
+            <h2 className="text-[16px] font-medium text-[#172B4D] flex items-center gap-2">
+              <Navigation className="w-4 h-4 text-[#102A43]" strokeWidth={1.5} />
               <span>Route &amp; fare estimate</span>
             </h2>
 
@@ -239,7 +239,7 @@ export default function LocalRides() {
             </div>
 
             {/* Categories */}
-            <div className="space-y-2.5 pt-2 border-t border-[#111827]/[0.08]">
+            <div className="space-y-2.5 pt-2 border-t border-[#E2E8F0]">
               <div className="flex items-center justify-between text-[12px] text-[#6b7487]">
                 <span>Select vehicle tier</span>
                 <span>Estimated fare</span>
@@ -258,23 +258,23 @@ export default function LocalRides() {
                         onClick={() => setSelectedRideType(opt.ride_type)}
                         className={`w-full p-3.5 rounded-xl border flex items-center justify-between text-left transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-[#0f766e] bg-[#f0fdfa]/50'
-                            : 'border-[#111827]/[0.08] hover:border-[#111827]/20 bg-white'
+                            ? 'border-[#102A43] bg-[#F0F9FF]/50'
+                            : 'border-[#E2E8F0] hover:border-[#172B4D]/20 bg-white'
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-lg bg-[#f5f7fa] border border-[#111827]/[0.06] flex items-center justify-center">
+                          <div className="w-9 h-9 rounded-lg bg-[#F8FAFC] border border-[#172B4D]/[0.06] flex items-center justify-center">
                             {renderVehicleIcon(opt.ride_type)}
                           </div>
                           <div>
-                            <div className="font-medium text-[#111827] text-[14px]">{opt.name}</div>
+                            <div className="font-medium text-[#172B4D] text-[14px]">{opt.name}</div>
                             <div className="text-[12px] text-[#6b7487] font-mono tabular-nums">
                               {opt.eta_pickup_mins} min pickup · {opt.distance_km} km
                             </div>
                           </div>
                         </div>
 
-                        <div className="font-mono font-medium text-[#111827] text-[16px] tabular-nums">
+                        <div className="font-mono font-medium text-[#172B4D] text-[16px] tabular-nums">
                           ₹{Number(opt.fare).toFixed(0)}
                         </div>
                       </button>
@@ -289,7 +289,7 @@ export default function LocalRides() {
                 type="button"
                 disabled={loadingRide || estimates.length === 0}
                 onClick={handleRequestRide}
-                className="w-full h-11 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                className="w-full h-11 bg-[#102A43] hover:bg-[#163656] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
               >
                 <span>{loadingRide ? 'Sending request...' : 'Request ride'}</span>
                 <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
@@ -300,10 +300,10 @@ export default function LocalRides() {
 
         {/* Right: Transit Vector Route Moment & Live Sync */}
         <div className="lg:col-span-7">
-          <div className="bg-white rounded-2xl border border-[#111827]/[0.08] overflow-hidden">
-            <div className="bg-[#0b0d14] text-[#eef0f5] px-5 h-12 flex items-center justify-between text-[13px] border-b border-white/[0.08]">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+            <div className="bg-[#102A43] text-[#eef0f5] px-5 h-12 flex items-center justify-between text-[13px] border-b border-white/[0.08]">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#4cc38a] animate-pulse"></span>
+                <span className="w-2 h-2 rounded-full bg-[#4cc38a] ring-2 ring-[#4cc38a]/25"></span>
                 <span className="font-medium">Live route dispatch</span>
               </div>
               <span className="text-[#7a8296] font-mono text-[12px]">NCR grid</span>
@@ -322,7 +322,7 @@ export default function LocalRides() {
               <svg className="absolute inset-0 w-full h-full" viewBox="0 0 640 280" fill="none">
                 <path
                   d="M 80 190 Q 240 80 380 140 T 560 90"
-                  stroke="#2dd4bf"
+                  stroke="#38BDF8"
                   strokeWidth="2.5"
                   strokeDasharray="6 4"
                   strokeOpacity="0.7"
@@ -331,10 +331,10 @@ export default function LocalRides() {
 
               {/* Pickup Point */}
               <div className="absolute left-12 bottom-16 flex flex-col items-center">
-                <div className="w-6 h-6 rounded-full bg-[#4cc38a] text-[#0b0d14] flex items-center justify-center font-mono font-medium text-[12px]">
+                <div className="w-6 h-6 rounded-full bg-[#4cc38a] text-[#102A43] flex items-center justify-center font-mono font-medium text-[12px]">
                   A
                 </div>
-                <span className="mt-1.5 text-[11px] font-mono text-[#eef0f5] bg-[#0b0d14]/90 px-2 py-0.5 rounded border border-white/[0.08]">
+                <span className="mt-1.5 text-[11px] font-mono text-[#eef0f5] bg-[#102A43]/90 px-2 py-0.5 rounded border border-white/[0.08]">
                   Pickup
                 </span>
               </div>
@@ -348,10 +348,10 @@ export default function LocalRides() {
                     top: `${145 - Math.sin((progressPercent / 100) * Math.PI) * 45}px`,
                   }}
                 >
-                  <div className="w-8 h-8 rounded-full bg-[#eef0f5] text-[#0b0d14] flex items-center justify-center border border-white">
+                  <div className="w-8 h-8 rounded-full bg-[#eef0f5] text-[#102A43] flex items-center justify-center border border-white">
                     <Car className="w-4 h-4" strokeWidth={1.5} />
                   </div>
-                  <span className="text-[11px] font-mono text-[#eef0f5] bg-[#0b0d14] px-2 py-0.5 rounded border border-white/[0.12] mt-1">
+                  <span className="text-[11px] font-mono text-[#eef0f5] bg-[#102A43] px-2 py-0.5 rounded border border-white/[0.12] mt-1">
                     {activeRide.status_display}
                   </span>
                 </div>
@@ -362,37 +362,37 @@ export default function LocalRides() {
                 <div className="w-6 h-6 rounded-full bg-[#e5484d] text-white flex items-center justify-center font-mono font-medium text-[12px]">
                   B
                 </div>
-                <span className="mt-1.5 text-[11px] font-mono text-[#eef0f5] bg-[#0b0d14]/90 px-2 py-0.5 rounded border border-white/[0.08]">
+                <span className="mt-1.5 text-[11px] font-mono text-[#eef0f5] bg-[#102A43]/90 px-2 py-0.5 rounded border border-white/[0.08]">
                   Drop
                 </span>
               </div>
             </div>
 
             {activeRide ? (
-              <div className="p-6 space-y-5 bg-[#f5f7fa] border-t border-[#111827]/[0.08]">
-                <div className="flex items-center justify-between pb-4 border-b border-[#111827]/[0.08]">
+              <div className="p-6 space-y-5 bg-[#F8FAFC] border-t border-[#E2E8F0]">
+                <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
                   <div>
                     <span className="text-[12px] text-[#6b7487] block">Ride reference</span>
-                    <div className="font-mono font-medium text-[#111827] text-[15px]">
+                    <div className="font-mono font-medium text-[#172B4D] text-[15px]">
                       {activeRide.ride_reference}
                     </div>
                   </div>
                   <div className="text-right">
                     <span className="text-[12px] text-[#6b7487] block">Stage</span>
-                    <div className="font-medium text-[#0f766e] text-[14px]">
+                    <div className="font-medium text-[#102A43] text-[14px]">
                       {activeRide.status_display}
                     </div>
                   </div>
                 </div>
 
                 {activeRide.driver && (
-                  <div className="bg-white p-4 rounded-xl border border-[#111827]/[0.08] flex items-center justify-between">
+                  <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[#eceff4] text-[#111827] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-[#eceff4] text-[#172B4D] flex items-center justify-center">
                         <UserCheck className="w-5 h-5" strokeWidth={1.5} />
                       </div>
                       <div>
-                        <div className="font-medium text-[#111827] text-[14px]">
+                        <div className="font-medium text-[#172B4D] text-[14px]">
                           {activeRide.driver.first_name || activeRide.driver.username}
                         </div>
                         <div className="text-[12px] text-[#6b7487] font-mono">
@@ -404,7 +404,7 @@ export default function LocalRides() {
 
                     <div className="text-right">
                       <span className="text-[12px] text-[#6b7487] block">Start OTP</span>
-                      <div className="text-[16px] font-mono font-medium text-[#111827] tabular-nums">
+                      <div className="text-[16px] font-mono font-medium text-[#172B4D] tabular-nums">
                         4912
                       </div>
                     </div>
@@ -412,10 +412,10 @@ export default function LocalRides() {
                 )}
 
                 {activeRide.status !== 'completed' && activeRide.status !== 'cancelled' && (
-                  <div className="bg-white p-4 rounded-xl border border-[#111827]/[0.08] flex flex-wrap items-center justify-between gap-3">
+                  <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <div className="text-[13px] font-medium text-[#111827] flex items-center gap-2">
-                        <Radio className="w-4 h-4 text-[#0f766e]" strokeWidth={1.5} />
+                      <div className="text-[13px] font-medium text-[#172B4D] flex items-center gap-2">
+                        <Radio className="w-4 h-4 text-[#102A43]" strokeWidth={1.5} />
                         <span>
                           {activeRide.status === 'matching'
                             ? 'Waiting for a driver to accept'
@@ -441,19 +441,19 @@ export default function LocalRides() {
                 )}
 
                 {activeRide.status === 'completed' && (
-                  <div className="bg-white p-5 rounded-xl border border-[#111827]/[0.08] space-y-4">
+                  <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-[#16a34a] font-medium text-[14px]">
                         <Check className="w-4 h-4" strokeWidth={1.75} />
                         <span>Trip completed</span>
                       </div>
-                      <span className="text-[14px] font-mono font-medium text-[#111827] tabular-nums">
+                      <span className="text-[14px] font-mono font-medium text-[#172B4D] tabular-nums">
                         ₹{activeRide.final_fare}
                       </span>
                     </div>
 
                     {!rated ? (
-                      <div className="space-y-3 pt-3 border-t border-[#111827]/[0.08]">
+                      <div className="space-y-3 pt-3 border-t border-[#E2E8F0]">
                         <label className="text-[13px] text-[#4b5565] block">Rate your trip</label>
                         <div className="flex items-center gap-1.5">
                           {[1, 2, 3, 4, 5].map((star) => (
@@ -478,33 +478,33 @@ export default function LocalRides() {
                           value={feedback}
                           onChange={(e) => setFeedback(e.target.value)}
                           placeholder="Optional trip feedback"
-                          className="w-full h-9 bg-[#f5f7fa] border border-[#111827]/15 rounded-lg px-3 text-[13px] focus:outline-none focus:border-[#0f766e]"
+                          className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 text-[13px] focus:outline-none focus:border-[#102A43]"
                         />
 
                         <div className="flex gap-2">
                           <button
                             type="button"
                             onClick={submitRating}
-                            className="h-9 bg-[#0f766e] hover:bg-[#115e59] text-white text-[13px] font-medium px-4 rounded-lg cursor-pointer"
+                            className="h-9 bg-[#102A43] hover:bg-[#163656] text-white text-[13px] font-medium px-4 rounded-lg cursor-pointer"
                           >
                             Submit rating
                           </button>
                           <button
                             type="button"
                             onClick={() => setActiveRide(null)}
-                            className="h-9 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#111827] text-[13px] font-medium px-4 rounded-lg cursor-pointer"
+                            className="h-9 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#172B4D] text-[13px] font-medium px-4 rounded-lg cursor-pointer"
                           >
                             New ride
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="text-[13px] text-[#4b5565] flex items-center justify-between pt-2 border-t border-[#111827]/[0.08]">
+                      <div className="text-[13px] text-[#4b5565] flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
                         <span>Rating recorded ({rating}/5)</span>
                         <button
                           type="button"
                           onClick={() => setActiveRide(null)}
-                          className="h-8 bg-[#111827] text-white text-[12px] font-medium px-3 rounded-lg cursor-pointer"
+                          className="h-8 bg-[#172B4D] text-white text-[12px] font-medium px-3 rounded-lg cursor-pointer"
                         >
                           Book another ride
                         </button>

@@ -11,7 +11,21 @@ class Payment(models.Model):
         ('partially_refunded', 'Partially Refunded'),
     ]
 
+    PURPOSE_CHOICES = [
+        ('bus_booking', 'Bus Booking'),
+        ('rail_booking', 'Rail Booking'),
+        ('ride', 'Cab / Auto / Bike Ride'),
+        ('wallet_topup', 'Wallet Top-up'),
+    ]
+
+    user = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, related_name='gateway_payments', null=True, blank=True
+    )
+    purpose = models.CharField(max_length=20, choices=PURPOSE_CHOICES, default='bus_booking')
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name='payments', null=True, blank=True)
+    rail_booking = models.ForeignKey(
+        'rail.RailBooking', on_delete=models.CASCADE, related_name='payments', null=True, blank=True
+    )
     ride = models.ForeignKey('rides.Ride', on_delete=models.CASCADE, related_name='payments', null=True, blank=True)
     provider = models.CharField(max_length=50, default='razorpay')
     provider_order_id = models.CharField(max_length=100, unique=True) # e.g. order_RT_9918237192

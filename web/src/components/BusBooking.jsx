@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { tripsApi, bookingsApi, paymentsApi, authApi, downloadAuthenticatedFile } from '../api';
+import { openRazorpayCheckout } from '../utils/razorpay';
 import CityAutocomplete from './CityAutocomplete';
 import GoogleRouteMap, { fetchCurrentGpsLocation } from './GoogleRouteMap';
 import VerifiedPaymentSection from './VerifiedPaymentSection';
@@ -235,7 +236,22 @@ export default function BusBooking({ currentUser, onViewBookings }) {
       let emailNotice = bookingRes.email_notice;
       let sentToEmail = bookingRes.sent_to_email || currentUser?.email;
 
-      if (paymentMode !== 'wallet' && bookingRes.razorpay_order?.order_id) {
+      if (paymentMode === 'razorpay') {
+        const order = await paymentsApi.createOrder({
+          purpose: 'bus_booking',
+          reference: bookingRes.booking.booking_reference,
+        });
+        const rzpResponse = await openRazorpayCheckout(order);
+        const verifyRes = await paymentsApi.verifyGateway(rzpResponse);
+        ticketInfo = {
+          ticket_number: verifyRes.ticket_number,
+          qr_token: verifyRes.qr_token,
+          qr_image_url: verifyRes.qr_image_url,
+          pdf_file_path: verifyRes.pdf_file_path,
+        };
+        emailNotice = verifyRes.email_notice || emailNotice;
+        sentToEmail = verifyRes.sent_to_email || sentToEmail;
+      } else if (paymentMode !== 'wallet' && bookingRes.razorpay_order?.order_id) {
         const verifyRes = await paymentsApi.verify({
           provider_order_id: bookingRes.razorpay_order.order_id,
           booking_reference: bookingRes.booking.booking_reference,
@@ -292,18 +308,32 @@ export default function BusBooking({ currentUser, onViewBookings }) {
   const grandTotal = Math.round((discountedBase + gst + insuranceTotal) * 100) / 100;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8 space-y-6 rt-enter">
-      {/* Search Console */}
-      <div className="bg-[#0b0d14] rounded-2xl p-6 sm:p-8 text-[#eef0f5] border border-white/[0.08] space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-[28px] font-medium tracking-tight">Intercity coach &amp; bus tickets</h1>
-            <p className="text-[14px] text-[#a3a9b8]">
-              Filter by AC/sleeper class, choose boarding and dropping points, and reserve berths with a 5-minute lock
-            </p>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 rt-enter">
+      {/* Photo Hero + Bus Search Console */}
+      <div className="relative overflow-hidden rounded-2xl bg-[#102A43] text-white border border-[#E2E8F0] shadow-sm">
+        <div
+          className="relative px-6 sm:px-8 pt-8 pb-6 bg-cover bg-center"
+          style={{
+            backgroundImage:
+              "linear-gradient(95deg, rgba(16,42,67,0.92) 0%, rgba(16,42,67,0.72) 55%, rgba(16,42,67,0.38) 100%), url('/images/hero-bus.jpg')",
+          }}
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1.5 max-w-xl">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full text-[#38BDF8]">
+                Bus Booking · Raftaar Bus Network
+              </span>
+              <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-white leading-tight">
+                Travel by Bus Comfortably
+              </h1>
+              <p className="text-[14px] text-slate-200">
+                Safe · Affordable · On Time — Filter by AC/sleeper class &amp; reserve berths with a 5-minute lock
+              </p>
+            </div>
           </div>
-          <span className="text-[12px] font-mono text-[#7a8296]">Raftaar Bus Network</span>
         </div>
+
+        <div className="p-5 sm:p-6 bg-[#102A43] space-y-4">
 
         <div className="relative z-20 bg-[#11141c] p-4 sm:p-5 rounded-xl border border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="relative">
@@ -321,7 +351,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                 }
               }}
               title="Use current GPS city"
-              className="absolute right-0 top-0 text-[12px] font-medium text-[#2dd4bf] hover:text-[#5eead4] flex items-center gap-1 cursor-pointer z-10"
+              className="absolute right-0 top-0 text-[12px] font-medium text-[#38BDF8] hover:text-[#5eead4] flex items-center gap-1 cursor-pointer z-10"
             >
               <LocateFixed className="w-3.5 h-3.5" strokeWidth={1.5} />
               <span>Use GPS</span>
@@ -352,7 +382,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                 setDestination(d);
                 searchCoaches({ origin: o, destination: d });
               }}
-              className="absolute right-0 top-0 text-[12px] font-medium text-[#2dd4bf] hover:text-[#5eead4] flex items-center gap-1 cursor-pointer z-10"
+              className="absolute right-0 top-0 text-[12px] font-medium text-[#38BDF8] hover:text-[#5eead4] flex items-center gap-1 cursor-pointer z-10"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" strokeWidth={1.5} />
               <span>Swap</span>
@@ -384,7 +414,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               type="date"
               value={travelDate}
               onChange={(e) => setTravelDate(e.target.value)}
-              className="rt-date-input w-full h-10 bg-[#0f1f24] border border-[#2dd4bf]/55 hover:border-[#2dd4bf] text-[#f0fdfa] font-medium rounded-lg px-3 text-[14px] focus:outline-none focus:border-[#2dd4bf] focus:ring-2 focus:ring-[#2dd4bf]/25 tabular-nums cursor-pointer"
+              className="rt-date-input w-full h-10 bg-[#0f1f24] border border-[#38BDF8]/55 hover:border-[#38BDF8] text-[#F0F9FF] font-medium rounded-lg px-3 text-[14px] focus:outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/25 tabular-nums cursor-pointer"
             />
           </div>
 
@@ -392,10 +422,10 @@ export default function BusBooking({ currentUser, onViewBookings }) {
             <button
               type="button"
               onClick={() => searchCoaches()}
-              className="w-full h-10 bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-10 bg-[#FF8A3D] hover:bg-[#f97316] text-white font-semibold px-4 rounded-xl text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs"
             >
-              <Search className="w-4 h-4" strokeWidth={1.5} />
-              <span>Search buses</span>
+              <Search className="w-4 h-4" strokeWidth={2} />
+              <span>Search Buses →</span>
             </button>
           </div>
         </div>
@@ -418,16 +448,17 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                 setTravelDate('');
                 searchCoaches({ origin: r.o, destination: r.d, date: '' });
               }}
-              className="px-2.5 py-1 rounded-md bg-[#11141c] hover:bg-[#1a1e28] text-[#a3a9b8] hover:text-[#eef0f5] border border-white/[0.08] cursor-pointer"
+              className="px-2.5 py-1 rounded-md bg-[#11141c] hover:bg-[#163656] text-[#a3a9b8] hover:text-[#eef0f5] border border-white/[0.08] cursor-pointer"
             >
               {r.o ? `${r.o} → ${r.d}` : 'All departures'}
             </button>
           ))}
         </div>
+        </div>
       </div>
 
       {/* Filters & Sort Bar (RedBus Controls + Google Map Route Toggle) */}
-      <div className="bg-white rounded-xl p-4 border border-[#111827]/[0.08] flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-xl p-4 border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
           <span className="flex items-center gap-1.5 text-[#4b5565] font-medium">
             <SlidersHorizontal className="w-4 h-4" strokeWidth={1.5} />
@@ -442,8 +473,8 @@ export default function BusBooking({ currentUser, onViewBookings }) {
             }}
             className={`h-9 px-3 rounded-lg border text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
               primoOnly
-                ? 'bg-[#0f766e] border-[#0f766e] text-white'
-                : 'bg-[#f5f7fa] border-[#111827]/[0.1] text-[#111827] hover:bg-[#eceff4]'
+                ? 'bg-[#102A43] border-[#102A43] text-white'
+                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#172B4D] hover:bg-[#eceff4]'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -456,7 +487,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               setBusType(e.target.value);
               searchCoaches({ busType: e.target.value });
             }}
-            className="h-9 bg-[#f5f7fa] border border-[#111827]/[0.1] rounded-lg px-3 text-[13px]"
+            className="h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 text-[13px]"
           >
             <option value="">All bus types</option>
             <option value="ac_sleeper">AC Sleeper (2+1)</option>
@@ -470,7 +501,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               setDepartureWindow(e.target.value);
               searchCoaches({ departureWindow: e.target.value });
             }}
-            className="h-9 bg-[#f5f7fa] border border-[#111827]/[0.1] rounded-lg px-3 text-[13px]"
+            className="h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 text-[13px]"
           >
             <option value="">Any departure time</option>
             <option value="morning">Morning (05:00 – 12:00)</option>
@@ -485,7 +516,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               setAmenityFilter(e.target.value);
               searchCoaches({ amenity: e.target.value });
             }}
-            className="h-9 bg-[#f5f7fa] border border-[#111827]/[0.1] rounded-lg px-3 text-[13px]"
+            className="h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 text-[13px]"
           >
             <option value="">All amenities</option>
             <option value="GPS">Live GPS Tracking</option>
@@ -503,11 +534,11 @@ export default function BusBooking({ currentUser, onViewBookings }) {
             onClick={() => setShowCorridorMap((v) => !v)}
             className={`h-9 px-3 rounded-lg border text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
               showCorridorMap
-                ? 'bg-[#111827] border-[#111827] text-white'
-                : 'bg-white border-[#111827]/[0.12] text-[#111827] hover:bg-[#f5f7fa]'
+                ? 'bg-[#172B4D] border-[#172B4D] text-white'
+                : 'bg-white border-[#172B4D]/[0.12] text-[#172B4D] hover:bg-[#F8FAFC]'
             }`}
           >
-            <Navigation className="w-3.5 h-3.5 text-[#0f766e]" />
+            <Navigation className="w-3.5 h-3.5 text-[#102A43]" />
             <span>{showCorridorMap ? 'Hide Google Map' : 'Corridor Google Map'}</span>
           </button>
 
@@ -518,7 +549,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               setSortBy(e.target.value);
               searchCoaches({ sortBy: e.target.value });
             }}
-            className="h-9 bg-[#f5f7fa] border border-[#111827]/[0.1] rounded-lg px-3 text-[13px]"
+            className="h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 text-[13px]"
           >
             <option value="departure">Earliest departure</option>
             <option value="fare_asc">Lowest fare</option>
@@ -612,11 +643,11 @@ export default function BusBooking({ currentUser, onViewBookings }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className={`${selectedTrip ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-3`}>
           {loading ? (
-            <div className="bg-white p-12 text-center rounded-xl border border-[#111827]/[0.08] text-[13px] text-[#6b7487]">
+            <div className="bg-white p-12 text-center rounded-xl border border-[#E2E8F0] text-[13px] text-[#6b7487]">
               Loading scheduled coaches...
             </div>
           ) : trips.length === 0 ? (
-            <div className="bg-white p-8 text-center rounded-xl border border-[#111827]/[0.08] space-y-2">
+            <div className="bg-white p-8 text-center rounded-xl border border-[#E2E8F0] space-y-2">
               <p className="text-[14px] text-[#4b5565]">No coaches found for these filters</p>
               <button
                 type="button"
@@ -638,7 +669,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                     primo: false,
                   });
                 }}
-                className="text-[13px] text-[#0f766e] font-medium hover:underline cursor-pointer"
+                className="text-[13px] text-[#102A43] font-medium hover:underline cursor-pointer"
               >
                 Show all scheduled departures
               </button>
@@ -661,15 +692,15 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                 <div
                   key={trip.id}
                   className={`bg-white rounded-xl p-5 border transition-colors ${
-                    isSelected ? 'border-[#0f766e] bg-[#f0fdfa]/30' : 'border-[#111827]/[0.08]'
+                    isSelected ? 'border-[#102A43] bg-[#F0F9FF]/30' : 'border-[#E2E8F0]'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[#111827] text-[16px]">{trip.operator.name}</span>
+                        <span className="font-semibold text-[#172B4D] text-[16px]">{trip.operator.name}</span>
                         {meta.primo_partner && (
-                          <span className="text-[11px] font-semibold bg-[#0f766e]/10 text-[#0f766e] border border-[#0f766e]/25 px-2 py-0.5 rounded inline-flex items-center gap-1">
+                          <span className="text-[11px] font-semibold bg-[#102A43]/10 text-[#102A43] border border-[#102A43]/25 px-2 py-0.5 rounded inline-flex items-center gap-1">
                             <Sparkles className="w-3 h-3" /> Primo
                           </span>
                         )}
@@ -705,7 +736,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                     </div>
 
                     <div className="text-right">
-                      <div className="text-[22px] font-mono font-semibold text-[#111827] tabular-nums">
+                      <div className="text-[22px] font-mono font-semibold text-[#172B4D] tabular-nums">
                         ₹{Number(trip.base_fare).toFixed(0)}
                       </div>
                       <span className="text-[11px] text-[#6b7487] block">onwards · incl. Free M-Ticket</span>
@@ -713,9 +744,9 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   </div>
 
                   {/* Route Bar */}
-                  <div className="bg-[#f5f7fa] rounded-lg p-3.5 mb-3 grid grid-cols-3 gap-2 items-center border border-[#111827]/[0.06]">
+                  <div className="bg-[#F8FAFC] rounded-lg p-3.5 mb-3 grid grid-cols-3 gap-2 items-center border border-[#172B4D]/[0.06]">
                     <div>
-                      <div className="text-[15px] font-mono font-semibold text-[#111827] tabular-nums">
+                      <div className="text-[15px] font-mono font-semibold text-[#172B4D] tabular-nums">
                         {depDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })}
                         <span className="ml-1.5 text-[11px] font-normal text-[#6b7487]">
                           {depDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' })}
@@ -729,16 +760,16 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                         {trip.route.estimated_duration_hours}h · {trip.route.distance_km} km
                       </span>
                       <div className="w-full flex items-center my-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0f766e]"></span>
-                        <span className="flex-1 h-px bg-[#111827]/15"></span>
-                        <span className="w-1.5 h-1.5 rounded-full border border-[#0f766e] bg-white"></span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#102A43]"></span>
+                        <span className="flex-1 h-px bg-[#172B4D]/15"></span>
+                        <span className="w-1.5 h-1.5 rounded-full border border-[#102A43] bg-white"></span>
                       </div>
-                      <span className="text-[12px] font-mono text-[#0f766e] tabular-nums">
+                      <span className="text-[12px] font-mono text-[#102A43] tabular-nums">
                         {trip.available_seats} seats left (L:{meta.lower_available ?? '-'} · U:{meta.upper_available ?? '-'})
                       </span>
                     </div>
                     <div className="text-right">
-                      <div className="text-[15px] font-mono font-semibold text-[#111827] tabular-nums">
+                      <div className="text-[15px] font-mono font-semibold text-[#172B4D] tabular-nums">
                         {arrDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' })}
                         <span className="ml-1.5 text-[11px] font-normal text-[#6b7487]">
                           {arrDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' })}
@@ -750,17 +781,17 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   </div>
 
                   {/* Amenities & Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#111827]/[0.06] text-[12px]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#172B4D]/[0.06] text-[12px]">
                     <div className="flex flex-wrap items-center gap-1.5 text-[#6b7487]">
                       {(trip.amenities || []).slice(0, 4).map((a, idx) => (
-                        <span key={idx} className="bg-[#f5f7fa] px-2 py-0.5 rounded border border-[#111827]/[0.06]">
+                        <span key={idx} className="bg-[#F8FAFC] px-2 py-0.5 rounded border border-[#172B4D]/[0.06]">
                           {a}
                         </span>
                       ))}
                       <button
                         type="button"
                         onClick={() => setScheduleModalTrip(trip)}
-                        className="text-[#0f766e] hover:underline ml-1 cursor-pointer font-medium inline-flex items-center gap-1"
+                        className="text-[#102A43] hover:underline ml-1 cursor-pointer font-medium inline-flex items-center gap-1"
                       >
                         <Navigation className="w-3 h-3" />
                         Route &amp; Google Map ({trip.route?.stops?.length || 0} stops)
@@ -780,7 +811,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                         type="button"
                         onClick={() => handleSelectTrip(trip)}
                         className={`px-4 h-9 rounded-lg text-[13px] font-medium cursor-pointer ${
-                          isSelected ? 'bg-[#0f766e] text-white' : 'bg-[#111827] hover:bg-[#1f2937] text-white'
+                          isSelected ? 'bg-[#102A43] text-white' : 'bg-[#172B4D] hover:bg-[#1E3A5F] text-white'
                         }`}
                       >
                         {isSelected ? 'Selecting seats' : 'Select seats'}
@@ -796,17 +827,17 @@ export default function BusBooking({ currentUser, onViewBookings }) {
         {/* Interactive Seat Map + Boarding/Dropping Stop Selector */}
         {selectedTrip && (
           <div className="lg:col-span-5">
-            <div className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] sticky top-24 space-y-5">
-              <div className="flex items-start justify-between pb-4 border-b border-[#111827]/[0.08]">
+            <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] sticky top-24 space-y-5">
+              <div className="flex items-start justify-between pb-4 border-b border-[#E2E8F0]">
                 <div>
-                  <h3 className="font-medium text-[#111827] text-[16px]">Select berths &amp; stops</h3>
+                  <h3 className="font-medium text-[#172B4D] text-[16px]">Select berths &amp; stops</h3>
                   <p className="text-[13px] text-[#6b7487] font-mono">
                     {selectedTrip.operator.name} · {selectedTrip.trip_number}
                   </p>
                 </div>
                 {holdExpiry && (
-                  <div className="bg-[#eceff4] text-[#111827] px-2.5 py-1 rounded-md text-[12px] font-mono tabular-nums flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#0f766e]" strokeWidth={1.5} />
+                  <div className="bg-[#eceff4] text-[#172B4D] px-2.5 py-1 rounded-md text-[12px] font-mono tabular-nums flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#102A43]" strokeWidth={1.5} />
                     <span>
                       Hold {Math.floor(holdTimer / 60)}:{(holdTimer % 60).toString().padStart(2, '0')}
                     </span>
@@ -821,7 +852,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   <select
                     value={boardingStop}
                     onChange={(e) => setBoardingStop(e.target.value)}
-                    className="w-full h-9 bg-[#f5f7fa] border border-[#111827]/15 rounded-lg px-2.5 text-[12px]"
+                    className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[12px]"
                   >
                     {(tripDetail?.route?.stops || []).map((st) => (
                       <option key={st.id} value={st.stop_name}>
@@ -838,7 +869,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   <select
                     value={droppingStop}
                     onChange={(e) => setDroppingStop(e.target.value)}
-                    className="w-full h-9 bg-[#f5f7fa] border border-[#111827]/15 rounded-lg px-2.5 text-[12px]"
+                    className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[12px]"
                   >
                     {(tripDetail?.route?.stops || []).map((st) => (
                       <option key={st.id} value={st.stop_name}>
@@ -857,7 +888,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   type="button"
                   onClick={() => setActiveDeck('lower')}
                   className={`flex-1 h-8 rounded-md cursor-pointer ${
-                    activeDeck === 'lower' ? 'bg-white text-[#111827]' : 'text-[#4b5565]'
+                    activeDeck === 'lower' ? 'bg-white text-[#172B4D]' : 'text-[#4b5565]'
                   }`}
                 >
                   Lower deck
@@ -866,15 +897,15 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   type="button"
                   onClick={() => setActiveDeck('upper')}
                   className={`flex-1 h-8 rounded-md cursor-pointer ${
-                    activeDeck === 'upper' ? 'bg-white text-[#111827]' : 'text-[#4b5565]'
+                    activeDeck === 'upper' ? 'bg-white text-[#172B4D]' : 'text-[#4b5565]'
                   }`}
                 >
                   Upper deck
                 </button>
               </div>
 
-              <div className="bg-[#f5f7fa] border border-[#111827]/[0.08] rounded-xl p-4">
-                <div className="flex items-center justify-end gap-1.5 pb-3 mb-3 border-b border-[#111827]/[0.08] text-[12px] text-[#6b7487]">
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
+                <div className="flex items-center justify-end gap-1.5 pb-3 mb-3 border-b border-[#E2E8F0] text-[12px] text-[#6b7487]">
                   <Compass className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>Driver front</span>
                 </div>
@@ -894,12 +925,12 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                           onClick={() => toggleSeatSelection(seat)}
                           className={`relative p-3 rounded-lg border text-center transition-colors flex flex-col items-center justify-center h-16 cursor-pointer ${
                             isSelected
-                              ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                              ? 'bg-[#102A43] text-white border-[#102A43]'
                               : isBooked
                               ? 'bg-[#e2e8f0] text-[#94a3b8] border-transparent cursor-not-allowed'
                               : isHeldByOther
                               ? 'bg-amber-50 text-amber-800 border-amber-300 cursor-not-allowed'
-                              : 'bg-white hover:bg-[#f0fdfa] text-[#111827] border-[#111827]/15'
+                              : 'bg-white hover:bg-[#F0F9FF] text-[#172B4D] border-[#E2E8F0]'
                           }`}
                         >
                           <span className="text-[13px] font-mono font-medium">{seat.seat_label}</span>
@@ -914,23 +945,23 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               </div>
 
               {selectedSeats.length > 0 && (
-                <div className="space-y-3 pt-3 border-t border-[#111827]/[0.08]">
+                <div className="space-y-3 pt-3 border-t border-[#E2E8F0]">
                   <div className="flex justify-between text-[13px]">
                     <span className="text-[#4b5565]">Berths</span>
-                    <span className="font-mono font-medium text-[#111827]">
+                    <span className="font-mono font-medium text-[#172B4D]">
                       {selectedSeats.map((s) => s.seat_label).join(', ')}
                     </span>
                   </div>
                   <div className="flex justify-between text-[14px]">
                     <span className="text-[#4b5565]">Total with 5% GST</span>
-                    <span className="font-mono font-medium text-[#111827] tabular-nums">
+                    <span className="font-mono font-medium text-[#172B4D] tabular-nums">
                       ₹{grandTotal.toFixed(2)}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={startCheckout}
-                    className="w-full h-11 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full h-11 bg-[#102A43] hover:bg-[#163656] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>Continue to passenger details</span>
                     <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
@@ -944,11 +975,11 @@ export default function BusBooking({ currentUser, onViewBookings }) {
 
       {/* Route Stops & Google Maps Modal */}
       {scheduleModalTrip && (
-        <div className="fixed inset-0 bg-[#0b0d14]/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-[#111827]/[0.08] max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#111827]/[0.08]">
+        <div className="fixed inset-0 bg-[#102A43]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 border border-[#E2E8F0] max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
               <div>
-                <h3 className="text-[16px] font-semibold text-[#111827]">
+                <h3 className="text-[16px] font-semibold text-[#172B4D]">
                   {scheduleModalTrip.route.origin_city} → {scheduleModalTrip.route.destination_city} · Route &amp; Map
                 </h3>
                 <p className="text-[12px] text-[#6b7487]">
@@ -990,9 +1021,9 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                 Boarding &amp; Dropping Schedule
               </div>
               {(scheduleModalTrip.route?.stops || []).map((st) => (
-                <div key={st.id} className="flex items-center justify-between text-[13px] py-1.5 border-b border-[#111827]/[0.06]">
+                <div key={st.id} className="flex items-center justify-between text-[13px] py-1.5 border-b border-[#172B4D]/[0.06]">
                   <div>
-                    <div className="font-medium text-[#111827]">{st.stop_name}</div>
+                    <div className="font-medium text-[#172B4D]">{st.stop_name}</div>
                     <div className="text-[12px] text-[#6b7487]">{st.location_ref}</div>
                   </div>
                   <span className="font-mono text-[12px] text-[#4b5565] tabular-nums">
@@ -1007,17 +1038,17 @@ export default function BusBooking({ currentUser, onViewBookings }) {
 
       {/* Passenger Checkout Modal */}
       {isCheckingOut && !confirmedBookingData && createPortal(
-        <div className="fixed inset-0 bg-[#0b0d14]/70 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-5">
+        <div className="fixed inset-0 bg-[#102A43]/70 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-5">
           <div
             ref={checkoutCardRef}
-            className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 space-y-5 max-h-[92vh] overflow-y-auto my-auto border border-[#111827]/[0.08] shadow-2xl"
+            className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 space-y-5 max-h-[92vh] overflow-y-auto my-auto border border-[#E2E8F0] shadow-2xl"
           >
-            <div className="flex items-start justify-between pb-3 border-b border-[#111827]/[0.08]">
+            <div className="flex items-start justify-between pb-3 border-b border-[#E2E8F0]">
               <div>
-                <h3 className="text-[18px] font-medium text-[#111827]">Passenger &amp; payment details</h3>
+                <h3 className="text-[18px] font-medium text-[#172B4D]">Passenger &amp; payment details</h3>
                 <p className="text-[12px] text-[#6b7487]">
                   {boardingStop} → {droppingStop} · E-ticket will be emailed to{' '}
-                  <span className="font-medium text-[#111827]">{currentUser?.email || 'your registered email'}</span>
+                  <span className="font-medium text-[#172B4D]">{currentUser?.email || 'your registered email'}</span>
                 </p>
               </div>
               <button type="button" onClick={() => setIsCheckingOut(false)} className="cursor-pointer">
@@ -1027,8 +1058,8 @@ export default function BusBooking({ currentUser, onViewBookings }) {
 
             <div className="space-y-3">
               {passengers.map((p, idx) => (
-                <div key={idx} className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-3">
-                  <div className="text-[12px] font-mono text-[#0f766e]">Seat {p.seat_label}</div>
+                <div key={idx} className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-3">
+                  <div className="text-[12px] font-mono text-[#102A43]">Seat {p.seat_label}</div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
                       type="text"
@@ -1039,7 +1070,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                         setPassengers(up);
                       }}
                       placeholder="Full name"
-                      className="sm:col-span-2 h-9 bg-white border border-[#111827]/15 rounded-lg px-3 text-[13px]"
+                      className="sm:col-span-2 h-9 bg-white border border-[#E2E8F0] rounded-lg px-3 text-[13px]"
                       required
                     />
                     <input
@@ -1050,7 +1081,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                         up[idx].age = parseInt(e.target.value, 10) || 25;
                         setPassengers(up);
                       }}
-                      className="h-9 bg-white border border-[#111827]/15 rounded-lg px-3 text-[13px] tabular-nums"
+                      className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-3 text-[13px] tabular-nums"
                     />
                   </div>
                 </div>
@@ -1058,10 +1089,10 @@ export default function BusBooking({ currentUser, onViewBookings }) {
             </div>
 
             {/* RedBus Promo Code & Trip Shield Insurance */}
-            <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-3">
+            <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#111827]">
-                  <Tag className="w-3.5 h-3.5 text-[#0f766e]" />
+                <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#172B4D]">
+                  <Tag className="w-3.5 h-3.5 text-[#102A43]" />
                   <span>Apply Bus Offer / Promo Code</span>
                 </div>
                 <div className="flex gap-1.5">
@@ -1072,7 +1103,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                       onClick={() => setPromoCode(promoCode === code ? '' : code)}
                       className={`text-[11px] font-mono px-2 py-0.5 rounded border cursor-pointer ${
                         promoCode.toUpperCase() === code
-                          ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                          ? 'bg-[#102A43] text-white border-[#102A43]'
                           : 'bg-white text-[#4b5565] border-slate-200 hover:bg-slate-100'
                       }`}
                     >
@@ -1086,20 +1117,20 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                 placeholder="Enter promo code (RED30, FIRSTBUS, RAFTAAR50)"
-                className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-3 text-[13px] font-mono"
+                className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-3 text-[13px] font-mono"
               />
 
               <label className="flex items-center justify-between pt-2 border-t border-slate-200 text-[13px] cursor-pointer">
-                <span className="flex items-center gap-2 text-[#111827]">
+                <span className="flex items-center gap-2 text-[#172B4D]">
                   <input
                     type="checkbox"
                     checked={travelInsurance}
                     onChange={(e) => setTravelInsurance(e.target.checked)}
-                    className="rounded accent-[#0f766e]"
+                    className="rounded accent-[#102A43]"
                   />
                   <span>Add Travel Insurance (Medical &amp; Baggage Cover up to ₹5L)</span>
                 </span>
-                <span className="font-mono font-medium text-[#0f766e]">+₹15/pax</span>
+                <span className="font-mono font-medium text-[#102A43]">+₹15/pax</span>
               </label>
             </div>
 
@@ -1128,7 +1159,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               compact
             />
 
-            <div className="space-y-1 text-[13px] pt-2 border-t border-[#111827]/[0.08]">
+            <div className="space-y-1 text-[13px] pt-2 border-t border-[#E2E8F0]">
               <div className="flex justify-between text-[#6b7487]">
                 <span>Base berth fare</span>
                 <span className="font-mono tabular-nums">₹{baseTotal.toFixed(2)}</span>
@@ -1149,7 +1180,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                 <span>Taxes (5% GST)</span>
                 <span className="font-mono tabular-nums">₹{gst.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-[15px] font-semibold text-[#111827] pt-1">
+              <div className="flex justify-between text-[15px] font-semibold text-[#172B4D] pt-1">
                 <span>Total payable</span>
                 <span className="font-mono tabular-nums">₹{grandTotal.toFixed(2)}</span>
               </div>
@@ -1159,9 +1190,9 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               type="button"
               disabled={isProcessingPayment || !paymentVerification?.ready || (isFirebaseClientConfigured() && !bookingOtpToken)}
               onClick={processVerifiedPayment}
-              className="w-full h-11 bg-[#111827] hover:bg-[#1f2937] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full h-11 bg-[#172B4D] hover:bg-[#1E3A5F] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <Shield className="w-4 h-4 text-[#2dd4bf]" strokeWidth={1.5} />
+              <Shield className="w-4 h-4 text-[#38BDF8]" strokeWidth={1.5} />
               <span>
                 {isProcessingPayment
                   ? 'Confirming verified payment & emailing ticket...'
@@ -1177,13 +1208,13 @@ export default function BusBooking({ currentUser, onViewBookings }) {
 
       {/* Confirmed Digital Ticket Popup Modal */}
       {confirmedBookingData && createPortal(
-        <div className="fixed inset-0 bg-[#0b0d14]/70 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 my-auto border border-[#111827]/[0.08] shadow-2xl">
+        <div className="fixed inset-0 bg-[#102A43]/70 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 my-auto border border-[#E2E8F0] shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Check className="w-6 h-6 text-[#16a34a]" strokeWidth={2} />
                 <div>
-                  <h3 className="text-[18px] font-semibold text-[#111827]">Bus Ticket Confirmed!</h3>
+                  <h3 className="text-[18px] font-semibold text-[#172B4D]">Bus Ticket Confirmed!</h3>
                   <p className="text-[13px] text-[#6b7487]">
                     Ref {confirmedBookingData.booking_reference} · Ticket {confirmedBookingData.ticket?.ticket_number}
                   </p>
@@ -1212,9 +1243,9 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08]">
+            <div className="flex items-center justify-between bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0]">
               <div className="text-[13px] space-y-1 text-[#4b5565]">
-                <div className="font-semibold text-[#111827]">
+                <div className="font-semibold text-[#172B4D]">
                   {selectedTrip.route.origin_city} → {selectedTrip.route.destination_city}
                 </div>
                 <div>Boarding: {boardingStop}</div>
@@ -1229,7 +1260,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
               <button
                 type="button"
                 onClick={() => downloadAuthenticatedFile(`/api/tickets/${encodeURIComponent(confirmedBookingData.ticket?.ticket_number)}/pdf/`, `${confirmedBookingData.ticket?.ticket_number || 'ticket'}.pdf`)}
-                className="flex-1 h-10 bg-[#0f766e] text-white font-medium rounded-lg text-[13px] flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 h-10 bg-[#102A43] text-white font-medium rounded-lg text-[13px] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" strokeWidth={1.5} />
                 <span>Download PDF</span>
@@ -1240,7 +1271,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   setConfirmedBookingData(null);
                   setIsCheckingOut(false);
                 }}
-                className="flex-1 h-10 bg-white border border-[#111827]/15 text-[#111827] font-medium rounded-lg text-[13px] cursor-pointer"
+                className="flex-1 h-10 bg-white border border-[#E2E8F0] text-[#172B4D] font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 Keep viewing on page
               </button>
@@ -1253,7 +1284,7 @@ export default function BusBooking({ currentUser, onViewBookings }) {
                   setSelectedTrip(null);
                   if (onViewBookings) onViewBookings();
                 }}
-                className="w-full h-10 bg-[#eceff4] text-[#111827] font-medium rounded-lg text-[13px] cursor-pointer"
+                className="w-full h-10 bg-[#eceff4] text-[#172B4D] font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 Go to My Bookings
               </button>

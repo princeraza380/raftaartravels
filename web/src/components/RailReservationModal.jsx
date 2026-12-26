@@ -278,20 +278,20 @@ export default function RailReservationModal({
   return createPortal(
     <div
       ref={overlayRef}
-      className="fixed inset-0 bg-[#0b0d14]/75 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 bg-[#102A43]/75 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-3 sm:p-5"
     >
       <div
         ref={cardRef}
-        className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto my-auto border border-[#111827]/[0.08] shadow-2xl"
+        className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto my-auto border border-[#E2E8F0] shadow-2xl"
       >
         {/* Header & Stepper */}
-        <div className="flex items-start justify-between pb-3 border-b border-[#111827]/[0.08]">
+        <div className="flex items-start justify-between pb-3 border-b border-[#E2E8F0]">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[12px] bg-[#eceff4] px-2 py-0.5 rounded font-medium text-[#111827]">
+              <span className="font-mono text-[12px] bg-[#eceff4] px-2 py-0.5 rounded font-medium text-[#172B4D]">
                 {train.train_number}
               </span>
-              <h3 className="text-[17px] font-medium text-[#111827]">{train.name}</h3>
+              <h3 className="text-[17px] font-medium text-[#172B4D]">{train.name}</h3>
             </div>
             <p className="text-[12px] font-mono text-[#6b7487] mt-1">
               {train.segment?.from_code || train.origin_station.code} →{' '}
@@ -299,7 +299,7 @@ export default function RailReservationModal({
               {cls.class_code} · Quota {quota}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="cursor-pointer p-1 text-[#6b7487] hover:text-[#111827]">
+          <button type="button" onClick={onClose} className="cursor-pointer p-1 text-[#6b7487] hover:text-[#172B4D]">
             <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
@@ -315,10 +315,10 @@ export default function RailReservationModal({
               key={s.n}
               className={`px-3 py-2 rounded-lg text-center border ${
                 step === s.n
-                  ? 'bg-[#0b0d14] text-[#eef0f5] border-[#0b0d14]'
+                  ? 'bg-[#102A43] text-[#eef0f5] border-[#102A43]'
                   : step > s.n
-                  ? 'bg-[#f0fdfa] text-[#0f766e] border-[#0f766e]/30'
-                  : 'bg-[#f5f7fa] text-[#6b7487] border-[#111827]/[0.06]'
+                  ? 'bg-[#F0F9FF] text-[#102A43] border-[#102A43]/30'
+                  : 'bg-[#F8FAFC] text-[#6b7487] border-[#172B4D]/[0.06]'
               }`}
             >
               {s.label}
@@ -336,15 +336,15 @@ export default function RailReservationModal({
         {step === 1 && (
           <form onSubmit={goToReview} className="space-y-4">
             {/* Boarding Point Selector */}
-            <div className="bg-[#f5f7fa] p-3.5 rounded-xl border border-[#111827]/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <div className="text-[12px] font-medium text-[#111827]">Boarding station</div>
+                <div className="text-[12px] font-medium text-[#172B4D]">Boarding station</div>
                 <div className="text-[11px] text-[#6b7487]">Change boarding point along this train route</div>
               </div>
               <select
                 value={boardingCode}
                 onChange={(e) => setBoardingCode(e.target.value)}
-                className="h-9 bg-white border border-[#111827]/15 rounded-lg px-3 text-[13px] font-mono text-[#111827]"
+                className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-3 text-[13px] font-mono text-[#172B4D]"
               >
                 {stops.slice(0, Math.max(1, stops.length - 1)).map((st) => (
                   <option key={st.code} value={st.code}>
@@ -366,7 +366,7 @@ export default function RailReservationModal({
                     key={idx}
                     type="button"
                     onClick={() => addFromMaster(m)}
-                    className="px-2.5 py-1 rounded-md bg-[#f5f7fa] hover:bg-[#e2e8f0] border border-[#111827]/10 text-[#111827] cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#F8FAFC] hover:bg-[#e2e8f0] border border-[#E2E8F0] text-[#172B4D] cursor-pointer"
                   >
                     + {m.name} ({m.age})
                   </button>
@@ -377,7 +377,7 @@ export default function RailReservationModal({
             {/* Passengers */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium text-[#111827]">
+                <span className="text-[13px] font-medium text-[#172B4D]">
                   Passengers ({passengers.length}/{maxPax})
                 </span>
                 {passengers.length < maxPax && (
@@ -396,7 +396,7 @@ export default function RailReservationModal({
                         },
                       ])
                     }
-                    className="text-[12px] text-[#0f766e] font-medium flex items-center gap-1 cursor-pointer"
+                    className="text-[12px] text-[#102A43] font-medium flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
                     Add passenger
@@ -405,14 +405,14 @@ export default function RailReservationModal({
               </div>
 
               {passengers.map((p, idx) => (
-                <div key={idx} className="bg-[#f5f7fa] p-3.5 rounded-xl border border-[#111827]/[0.08] space-y-2.5">
+                <div key={idx} className="bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E2E8F0] space-y-2.5">
                   <div className="flex justify-between items-center text-[12px] text-[#6b7487]">
-                    <span className="font-medium text-[#111827]">Passenger {idx + 1}</span>
+                    <span className="font-medium text-[#172B4D]">Passenger {idx + 1}</span>
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
                         onClick={() => saveToMasterList(p)}
-                        className="text-[#0f766e] hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-[#102A43] hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <BookmarkPlus className="w-3.5 h-3.5" strokeWidth={1.5} />
                         Save to Master List
@@ -439,7 +439,7 @@ export default function RailReservationModal({
                         setPassengers(up);
                       }}
                       placeholder="Full Name (as per ID)"
-                      className="col-span-2 h-9 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[13px]"
+                      className="col-span-2 h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[13px]"
                     />
                     <input
                       type="number"
@@ -451,7 +451,7 @@ export default function RailReservationModal({
                         up[idx].age = parseInt(e.target.value, 10) || 25;
                         setPassengers(up);
                       }}
-                      className="h-9 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[13px] tabular-nums"
+                      className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[13px] tabular-nums"
                     />
                     <select
                       value={p.gender}
@@ -460,7 +460,7 @@ export default function RailReservationModal({
                         up[idx].gender = e.target.value;
                         setPassengers(up);
                       }}
-                      className="h-9 bg-white border border-[#111827]/15 rounded-lg px-2 text-[12px]"
+                      className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2 text-[12px]"
                     >
                       <option value="male">Male</option>
                       <option value="female">Female</option>
@@ -473,7 +473,7 @@ export default function RailReservationModal({
                         up[idx].berth_preference = e.target.value;
                         setPassengers(up);
                       }}
-                      className="h-9 bg-white border border-[#111827]/15 rounded-lg px-2 text-[12px]"
+                      className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2 text-[12px]"
                     >
                       <option value="No Preference">No Pref</option>
                       <option value="Lower">Lower (LB)</option>
@@ -490,7 +490,7 @@ export default function RailReservationModal({
                         up[idx].meal_preference = e.target.value;
                         setPassengers(up);
                       }}
-                      className="h-9 bg-white border border-[#111827]/15 rounded-lg px-2 text-[12px]"
+                      className="h-9 bg-white border border-[#E2E8F0] rounded-lg px-2 text-[12px]"
                     >
                       <option value="No Food">No Food (₹0)</option>
                       <option value="Veg Meal">Veg (+₹120)</option>
@@ -510,14 +510,14 @@ export default function RailReservationModal({
                   <button
                     type="button"
                     onClick={() => setInfants([...infants, { name: '', age: 2, gender: 'male' }])}
-                    className="text-[#0f766e] font-medium cursor-pointer"
+                    className="text-[#102A43] font-medium cursor-pointer"
                   >
                     + Add infant
                   </button>
                 )}
               </div>
               {infants.map((inf, idx) => (
-                <div key={idx} className="grid grid-cols-4 gap-2 bg-[#f5f7fa] p-2.5 rounded-lg border border-[#111827]/[0.06]">
+                <div key={idx} className="grid grid-cols-4 gap-2 bg-[#F8FAFC] p-2.5 rounded-lg border border-[#172B4D]/[0.06]">
                   <input
                     type="text"
                     placeholder="Infant name"
@@ -527,7 +527,7 @@ export default function RailReservationModal({
                       up[idx].name = e.target.value;
                       setInfants(up);
                     }}
-                    className="col-span-2 h-8 bg-white border border-[#111827]/15 rounded px-2 text-[12px]"
+                    className="col-span-2 h-8 bg-white border border-[#E2E8F0] rounded px-2 text-[12px]"
                   />
                   <select
                     value={inf.age}
@@ -536,7 +536,7 @@ export default function RailReservationModal({
                       up[idx].age = parseInt(e.target.value, 10);
                       setInfants(up);
                     }}
-                    className="h-8 bg-white border border-[#111827]/15 rounded px-2 text-[12px]"
+                    className="h-8 bg-white border border-[#E2E8F0] rounded px-2 text-[12px]"
                   >
                     {[0, 1, 2, 3, 4].map((a) => (
                       <option key={a} value={a}>{a} yr</option>
@@ -554,8 +554,8 @@ export default function RailReservationModal({
             </div>
 
             {/* IRCTC Reservation Options */}
-            <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-2.5 text-[12px]">
-              <div className="font-medium text-[#111827] text-[13px]">Reservation preferences</div>
+            <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-2.5 text-[12px]">
+              <div className="font-medium text-[#172B4D] text-[13px]">Reservation preferences</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label className="flex items-center gap-2 cursor-pointer text-[#374151]">
                   <input type="checkbox" checked={autoUpgrade} onChange={(e) => setAutoUpgrade(e.target.checked)} />
@@ -580,7 +580,7 @@ export default function RailReservationModal({
                   value={coachPref}
                   onChange={(e) => setCoachPref(e.target.value.toUpperCase())}
                   placeholder={`Preferred Coach (e.g. ${cls.coach_prefix}2, optional)`}
-                  className="h-8 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[12px] font-mono"
+                  className="h-8 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[12px] font-mono"
                 />
                 <label className="flex items-center gap-2 cursor-pointer text-[#374151]">
                   <input type="checkbox" checked={useGst} onChange={(e) => setUseGst(e.target.checked)} />
@@ -594,14 +594,14 @@ export default function RailReservationModal({
                     value={gstin}
                     onChange={(e) => setGstin(e.target.value.toUpperCase())}
                     placeholder="15-digit GSTIN"
-                    className="h-8 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[12px] font-mono"
+                    className="h-8 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[12px] font-mono"
                   />
                   <input
                     type="text"
                     value={gstCompany}
                     onChange={(e) => setGstCompany(e.target.value)}
                     placeholder="Registered Company Name"
-                    className="h-8 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[12px]"
+                    className="h-8 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[12px]"
                   />
                 </div>
               )}
@@ -610,13 +610,13 @@ export default function RailReservationModal({
             <div className="flex items-center justify-between pt-1">
               <div className="text-[13px] text-[#4b5565]">
                 Estimated total:{' '}
-                <span className="font-mono font-semibold text-[#111827]">
+                <span className="font-mono font-semibold text-[#172B4D]">
                   ₹{fareSummary.grandTotal.toFixed(2)}
                 </span>
               </div>
               <button
                 type="submit"
-                className="h-10 px-6 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium rounded-lg text-[13px] cursor-pointer"
+                className="h-10 px-6 bg-[#102A43] hover:bg-[#163656] text-white font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 Continue to review
               </button>
@@ -626,12 +626,12 @@ export default function RailReservationModal({
 
         {step === 2 && (
           <div className="space-y-4">
-            <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-2 text-[13px]">
-              <div className="flex justify-between font-medium text-[#111827]">
+            <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-2 text-[13px]">
+              <div className="flex justify-between font-medium text-[#172B4D]">
                 <span>Boarding at {boardingCode} on {effectiveDate}</span>
                 <span className="font-mono">{passengers.length} Passenger(s)</span>
               </div>
-              <div className="text-[12px] text-[#4b5565] space-y-1 border-t border-[#111827]/[0.06] pt-2">
+              <div className="text-[12px] text-[#4b5565] space-y-1 border-t border-[#172B4D]/[0.06] pt-2">
                 {passengers.map((p, i) => (
                   <div key={i} className="flex justify-between font-mono">
                     <span>{i + 1}. {p.name} ({p.age}/{p.gender[0].toUpperCase()})</span>
@@ -642,7 +642,7 @@ export default function RailReservationModal({
             </div>
 
             {/* Detailed Fare Breakup */}
-            <div className="border border-[#111827]/[0.08] rounded-xl p-4 space-y-1.5 text-[13px]">
+            <div className="border border-[#E2E8F0] rounded-xl p-4 space-y-1.5 text-[13px]">
               <div className="flex justify-between text-[#4b5565]">
                 <span>Ticket fare ({passengers.length} × ₹{fareSummary.perPaxTicket.toFixed(2)})</span>
                 <span className="font-mono">₹{fareSummary.ticketTotal.toFixed(2)}</span>
@@ -659,26 +659,26 @@ export default function RailReservationModal({
                 <span>IRCTC convenience fee (incl. GST)</span>
                 <span className="font-mono">₹{fareSummary.convFee.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between font-semibold text-[#111827] pt-2 border-t border-[#111827]/[0.08]">
+              <div className="flex justify-between font-semibold text-[#172B4D] pt-2 border-t border-[#E2E8F0]">
                 <span>Total payable</span>
                 <span className="font-mono">₹{fareSummary.grandTotal.toFixed(2)}</span>
               </div>
             </div>
 
             {/* IRCTC Security Captcha */}
-            <div className="bg-[#0b0d14] text-[#eef0f5] p-4 rounded-xl space-y-3">
+            <div className="bg-[#102A43] text-[#eef0f5] p-4 rounded-xl space-y-3">
               <div className="flex items-center gap-2 text-[12px] text-[#a3a9b8]">
-                <ShieldCheck className="w-4 h-4 text-[#2dd4bf]" strokeWidth={1.5} />
+                <ShieldCheck className="w-4 h-4 text-[#38BDF8]" strokeWidth={1.5} />
                 <span>IRCTC Security Captcha Verification</span>
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="px-4 py-2 rounded-lg bg-[#1a1e28] border border-white/15 font-mono text-[20px] tracking-[0.35em] select-none text-[#2dd4bf] font-semibold">
+                <div className="px-4 py-2 rounded-lg bg-[#163656] border border-white/15 font-mono text-[20px] tracking-[0.35em] select-none text-[#38BDF8] font-semibold">
                   {captchaCode}
                 </div>
                 <button
                   type="button"
                   onClick={() => setCaptchaCode(generateCaptcha())}
-                  className="h-9 px-3 rounded-lg bg-[#1a1e28] hover:bg-[#242936] text-[12px] flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-3 rounded-lg bg-[#163656] hover:bg-[#242936] text-[12px] flex items-center gap-1.5 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.5} />
                   Refresh
@@ -688,7 +688,7 @@ export default function RailReservationModal({
                   value={captchaInput}
                   onChange={(e) => setCaptchaInput(e.target.value)}
                   placeholder="Enter Captcha"
-                  className="flex-1 min-w-[140px] h-10 bg-[#1a1e28] border border-white/15 rounded-lg px-3 text-[14px] font-mono text-[#eef0f5] uppercase focus:outline-none focus:border-[#2dd4bf]"
+                  className="flex-1 min-w-[140px] h-10 bg-[#163656] border border-white/15 rounded-lg px-3 text-[14px] font-mono text-[#eef0f5] uppercase focus:outline-none focus:border-[#38BDF8]"
                 />
               </div>
             </div>
@@ -697,7 +697,7 @@ export default function RailReservationModal({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="flex-1 h-10 bg-[#eceff4] text-[#111827] font-medium rounded-lg text-[13px] cursor-pointer"
+                className="flex-1 h-10 bg-[#eceff4] text-[#172B4D] font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 Back to passengers
               </button>
@@ -711,7 +711,7 @@ export default function RailReservationModal({
                   setErrorMsg('');
                   setStep(3);
                 }}
-                className="flex-1 h-10 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium rounded-lg text-[13px] cursor-pointer"
+                className="flex-1 h-10 bg-[#102A43] hover:bg-[#163656] text-white font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 Proceed to pay
               </button>
@@ -722,7 +722,7 @@ export default function RailReservationModal({
         {step === 3 && (
           <div className="space-y-4">
             <div className="space-y-2">
-              <label className="text-[13px] font-medium text-[#111827] block">
+              <label className="text-[13px] font-medium text-[#172B4D] block">
                 Verified Payment &amp; Automated UTR Cross-Verification
               </label>
             <VerifiedPaymentSection
@@ -751,9 +751,9 @@ export default function RailReservationModal({
             compact
           />
 
-          <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] flex justify-between items-center">
+          <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] flex justify-between items-center">
             <span className="text-[13px] text-[#4b5565]">Total payable</span>
-            <span className="font-mono text-[18px] font-semibold text-[#111827]">
+            <span className="font-mono text-[18px] font-semibold text-[#172B4D]">
               ₹{fareSummary.grandTotal.toFixed(2)}
             </span>
           </div>
@@ -762,7 +762,7 @@ export default function RailReservationModal({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="h-11 px-5 bg-[#eceff4] text-[#111827] font-medium rounded-lg text-[13px] cursor-pointer"
+              className="h-11 px-5 bg-[#eceff4] text-[#172B4D] font-medium rounded-lg text-[13px] cursor-pointer"
             >
               Back
             </button>
@@ -770,7 +770,7 @@ export default function RailReservationModal({
               type="button"
               disabled={submitting || !paymentVerification?.ready || (isFirebaseClientConfigured() && !bookingOtpToken)}
               onClick={handleConfirmBooking}
-                className="flex-1 h-11 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium rounded-lg text-[14px] cursor-pointer disabled:opacity-50"
+                className="flex-1 h-11 bg-[#102A43] hover:bg-[#163656] text-white font-medium rounded-lg text-[14px] cursor-pointer disabled:opacity-50"
               >
                 {submitting ? 'Issuing IRCTC E-Ticket (PNR)...' : `Pay ₹${fareSummary.grandTotal.toFixed(2)} & Issue PNR`}
               </button>

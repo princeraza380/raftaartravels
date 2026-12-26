@@ -2,17 +2,21 @@ from decimal import Decimal
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework import status
+from django.db import transaction
 from django.utils import timezone
-from django.db.models import Sum, Count
-from apps.accounts.auth import IsAdminOrOps, IsAuthenticatedUser
+from django.db.models import Sum, Count, Q
+from apps.accounts.auth import IsAdminOrOps, IsStrictAdmin, IsAuthenticatedUser
 from apps.accounts.models import User, Driver, WalletTransaction
 from apps.accounts.serializers import UserSerializer, DriverSerializer
 from apps.bookings.models import Booking
+from apps.bookings.serializers import BookingSerializer
+from apps.operators.models import Operator, Route as BusRoute, Trip, Seat
 from apps.payments.models import Payment, Refund, VerifiedBankTransaction
 from apps.payments.verifier import get_merchant_upi_id, normalize_utr
 from apps.rides.models import Ride
 from apps.rides.serializers import RideSerializer
-from apps.rail.models import RailBooking
+from apps.rail.models import RailBooking, Train, RailwayStation
+from apps.rail.railradar import is_railradar_configured
 from apps.rail.serializers import RailBookingSerializer
 from apps.notifications.models import NotificationOutbox
 from .models import SupportCase, AuditLog, log_audit
@@ -22,30 +26,63 @@ from .serializers import SupportCaseSerializer, AuditLogSerializer
 @api_view(['GET'])
 @permission_classes([IsAdminOrOps])
 def admin_overview_stats_view(request):
-    total_bookings = Booking.objects.count()
+    total_bus_bookings = Booking.objects.count()
     confirmed_bookings = Booking.objects.filter(status='confirmed').count()
     cancelled_bookings = Booking.objects.filter(status='cancelled').count()
+    pending_bus = Booking.objects.filter(status='pending_payment').count()
 
-    total_revenue = Payment.objects.filter(status='captured').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-    total_refunded = Refund.objects.filter(status='processed').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    total_rail_bookings = RailBooking.objects.count()
+    pending_rail = RailBooking.objects.filter(status__in=['rac', 'waitlisted']).count()
 
+    total_ride_bookings = Ride.objects.count()
     active_rides = Ride.objects.filter(status__in=['requested', 'matching', 'assigned', 'driver_arriving', 'in_progress']).count()
     completed_rides = Ride.objects.filter(status='completed').count()
-    total_rail_bookings = RailBooking.objects.count()
+
+    total_all_bookings = total_bus_bookings + total_rail_bookings + total_ride_bookings
+    pending_bookings = pending_bus + pending_rail + active_rides
+
+    payment_captured = Payment.objects.filter(status='captured').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    rail_rev = RailBooking.objects.exclude(status='cancelled').aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
+    ride_rev = Ride.objects.filter(status='completed').aggregate(total=Sum('quoted_fare'))['total'] or Decimal('0.00')
+    total_revenue = payment_captured + rail_rev + ride_rev
+    total_refunded = Refund.objects.filter(status='processed').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
     total_drivers = Driver.objects.count()
     available_drivers = Driver.objects.filter(is_available=True).count()
-    total_users = User.objects.filter(role='customer').count()
+    total_customers = User.objects.filter(role='customer').count()
+    total_users = User.objects.count()
 
     open_support_cases = SupportCase.objects.filter(status__in=['open', 'in_progress']).count()
     outbox_pending = NotificationOutbox.objects.filter(status='pending').count()
     outbox_delivered = NotificationOutbox.objects.filter(status='sent').count()
 
-    ticket_conversion_rate = round((confirmed_bookings / total_bookings * 100), 1) if total_bookings > 0 else 100.0
+    ticket_conversion_rate = round((confirmed_bookings / total_bus_bookings * 100), 1) if total_bus_bookings > 0 else 100.0
+
+    # Popular routes across Bus & Rail
+    route_stats = {}
+    for b in Booking.objects.select_related('trip__route').exclude(status='cancelled'):
+        r = b.trip.route
+        key = f"{r.origin_city} → {r.destination_city}"
+        entry = route_stats.setdefault(key, {'route': key, 'service': 'Bus', 'bookings': 0, 'revenue': 0.0})
+        entry['bookings'] += 1
+        entry['revenue'] += float(b.total_amount)
+    for rb in RailBooking.objects.select_related('train__origin_station', 'train__destination_station').exclude(status='cancelled'):
+        src = rb.from_station_code or rb.train.origin_station.code
+        dst = rb.to_station_code or rb.train.destination_station.code
+        key = f"{src} → {dst}"
+        entry = route_stats.setdefault(key, {'route': key, 'service': 'Rail', 'bookings': 0, 'revenue': 0.0})
+        entry['bookings'] += 1
+        entry['revenue'] += float(rb.total_amount)
+    popular_routes = sorted(route_stats.values(), key=lambda x: (x['revenue'], x['bookings']), reverse=True)[:6]
 
     return Response({
         'stats': {
-            'total_bookings': total_bookings,
+            'total_bookings': total_bus_bookings,
+            'total_bus_bookings': total_bus_bookings,
+            'total_rail_bookings': total_rail_bookings,
+            'total_ride_bookings': total_ride_bookings,
+            'total_all_bookings': total_all_bookings,
+            'pending_bookings': pending_bookings,
             'confirmed_bookings': confirmed_bookings,
             'cancelled_bookings': cancelled_bookings,
             'ticket_conversion_rate': ticket_conversion_rate,
@@ -54,13 +91,14 @@ def admin_overview_stats_view(request):
             'net_revenue': float(total_revenue - total_refunded),
             'active_rides': active_rides,
             'completed_rides': completed_rides,
-            'total_rail_bookings': total_rail_bookings,
             'total_drivers': total_drivers,
             'available_drivers': available_drivers,
-            'total_customers': total_users,
+            'total_customers': total_customers,
+            'total_users': total_users,
             'open_support_cases': open_support_cases,
             'notifications_delivered': outbox_delivered,
             'notifications_pending': outbox_pending,
+            'popular_routes': popular_routes,
         }
     })
 
@@ -382,12 +420,31 @@ def list_admin_transactions_view(request):
         label_transform=lambda k: str(k).upper()
     )
 
+    # Monthly trend grouping & user registration series
+    monthly_map = {}
+    for row in rows:
+        m_key = row['created_at'][:7]
+        mb = monthly_map.setdefault(m_key, {'month': m_key, 'amount': 0.0, 'count': 0})
+        mb['amount'] += row['amount']
+        mb['count'] += 1
+    monthly_series = sorted(monthly_map.values(), key=lambda m: m['month'])[-12:]
+
+    reg_map = {}
+    for u in User.objects.all().only('created_at'):
+        d_key = u.created_at.strftime('%Y-%m-%d') if u.created_at else ''
+        if d_key:
+            rb = reg_map.setdefault(d_key, {'date': d_key, 'count': 0})
+            rb['count'] += 1
+    user_registrations_series = sorted(reg_map.values(), key=lambda x: x['date'])[-14:]
+
     return Response({
         'count': len(rows),
         'results': rows[:200],
         'analytics': {
             'service_revenue': service_revenue,
             'daily_series': daily_series,
+            'monthly_series': monthly_series,
+            'user_registrations_series': user_registrations_series,
             'payment_mix': payment_mix,
             'total_volume': round(sum(r['amount'] for r in rows), 2),
             'bus_status_breakdown': bus_status_breakdown,
@@ -491,4 +548,303 @@ def admin_upi_settlements_view(request):
         'unclaimed_count': VerifiedBankTransaction.objects.filter(status='unclaimed').count(),
         'claimed_count': VerifiedBankTransaction.objects.filter(status='claimed').count(),
         'results': items,
+    })
+
+
+@api_view(['PATCH'])
+@permission_classes([IsStrictAdmin])
+def admin_manage_user_view(request, user_id):
+    """Strict Admin-only endpoint to verify users, update account status, or unlock 3h lockouts."""
+    target = User.objects.filter(id=user_id).first()
+    if not target:
+        return Response({'error': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    data = request.data
+    update_fields = []
+    changes = {}
+
+    if 'is_verified' in data:
+        target.is_verified = bool(data.get('is_verified'))
+        update_fields.append('is_verified')
+        changes['is_verified'] = target.is_verified
+
+    if 'status' in data:
+        new_status = str(data.get('status') or '').strip().lower()
+        if new_status not in ('active', 'suspended'):
+            return Response({'error': "Status must be 'active' or 'suspended'."}, status=status.HTTP_400_BAD_REQUEST)
+        if target.id == request.user.id and new_status == 'suspended':
+            return Response({'error': 'You cannot suspend your own admin account.'}, status=status.HTTP_400_BAD_REQUEST)
+        target.status = new_status
+        if new_status == 'suspended':
+            target.token_version = int(getattr(target, 'token_version', 1) or 1) + 1
+            update_fields.append('token_version')
+        update_fields.append('status')
+        changes['status'] = new_status
+
+    if data.get('unlock'):
+        target.failed_login_attempts = 0
+        target.login_locked_until = None
+        update_fields.extend(['failed_login_attempts', 'login_locked_until'])
+        changes['unlocked'] = True
+
+    if update_fields:
+        target.save(update_fields=list(dict.fromkeys(update_fields)))
+        log_audit(
+            actor=request.user,
+            action='ADMIN_USER_UPDATED',
+            resource_type='User',
+            resource_id=str(target.id),
+            details={'email': target.email, 'changes': changes},
+        )
+
+    return Response({
+        'message': f"Updated account {target.email}.",
+        'user': UserSerializer(target).data,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminOrOps])
+def admin_user_bookings_view(request, user_id):
+    """Inspect a specific user's real Bus, Rail, Ride, and Wallet booking history."""
+    target = User.objects.filter(id=user_id).first()
+    if not target:
+        return Response({'error': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    bus = Booking.objects.filter(customer=target).select_related('trip__route', 'trip__operator').order_by('-created_at')[:30]
+    rail = RailBooking.objects.filter(customer=target).select_related('train').order_by('-created_at')[:30]
+    rides = Ride.objects.filter(customer=target).order_by('-created_at')[:30]
+    return Response({
+        'user': UserSerializer(target).data,
+        'bus_bookings': BookingSerializer(bus, many=True).data,
+        'rail_bookings': RailBookingSerializer(rail, many=True).data,
+        'rides': RideSerializer(rides, many=True).data,
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminOrOps])
+def admin_booking_status_view(request, kind, ref):
+    """Manage cancellation/confirmation status for Bus or Rail bookings with AuditLog."""
+    new_status = str(request.data.get('status') or '').strip().lower()
+    if kind == 'bus':
+        obj = Booking.objects.filter(booking_reference=ref).first()
+        allowed = ('confirmed', 'cancelled', 'pending_payment')
+    elif kind == 'rail':
+        obj = RailBooking.objects.filter(pnr_number=ref).first()
+        allowed = ('confirmed', 'cancelled', 'rac', 'waitlisted')
+    else:
+        return Response({'error': "Booking type must be 'bus' or 'rail'."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not obj:
+        return Response({'error': 'Booking not found.'}, status=status.HTTP_404_NOT_FOUND)
+    if new_status not in allowed:
+        return Response({'error': f"Invalid status '{new_status}'."}, status=status.HTTP_400_BAD_REQUEST)
+
+    prev = obj.status
+    obj.status = new_status
+    if kind == 'rail' and new_status == 'cancelled' and not obj.cancelled_at:
+        obj.cancelled_at = timezone.now()
+        obj.save(update_fields=['status', 'cancelled_at'])
+    else:
+        obj.save(update_fields=['status'])
+
+    log_audit(
+        actor=request.user,
+        action='ADMIN_BOOKING_STATUS_UPDATED',
+        resource_type=f'{kind.title()}Booking',
+        resource_id=ref,
+        details={'previous_status': prev, 'new_status': new_status},
+    )
+    return Response({'message': f'{kind.title()} booking {ref} updated to {new_status}.', 'status': new_status})
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminOrOps])
+def admin_refunds_view(request):
+    refunds = Refund.objects.select_related('payment', 'payment__booking').all().order_by('-created_at')[:100]
+    return Response({
+        'count': refunds.count(),
+        'results': [
+            {
+                'id': r.id,
+                'payment_id': r.payment_id,
+                'provider_order_id': r.payment.provider_order_id,
+                'provider_payment_id': r.payment.provider_payment_id or '',
+                'booking_reference': r.payment.booking.booking_reference if r.payment.booking else '',
+                'amount': float(r.amount),
+                'reason': r.reason,
+                'provider_refund_id': r.provider_refund_id or '',
+                'status': r.status,
+                'created_at': r.created_at.isoformat(),
+                'processed_at': r.processed_at.isoformat() if r.processed_at else None,
+            }
+            for r in refunds
+        ],
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsStrictAdmin])
+def admin_process_refund_view(request, payment_id):
+    """Strict Admin-only endpoint to process a refund for a captured payment."""
+    reason = (request.data.get('reason') or 'Refund issued by Administrator').strip()[:250]
+    credit_wallet = bool(request.data.get('credit_wallet', True))
+
+    with transaction.atomic():
+        payment = Payment.objects.select_for_update().select_related('user', 'booking', 'booking__customer').filter(id=payment_id).first()
+        if not payment:
+            return Response({'error': 'Payment not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if payment.status != 'captured':
+            return Response({'error': f"Only captured payments can be refunded (current: {payment.status})."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            amount = Decimal(str(request.data.get('amount') or payment.amount)).quantize(Decimal('0.01'))
+        except Exception:
+            return Response({'error': 'Invalid refund amount.'}, status=status.HTTP_400_BAD_REQUEST)
+        if amount <= 0 or amount > payment.amount:
+            return Response({'error': f'Refund amount must be between ₹0.01 and ₹{payment.amount}.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        import uuid
+        refund = Refund.objects.create(
+            payment=payment,
+            amount=amount,
+            reason=reason,
+            provider_refund_id=f"rfnd_{uuid.uuid4().hex[:12]}",
+            status='processed',
+            processed_at=timezone.now(),
+        )
+        payment.status = 'refunded' if amount == payment.amount else 'partially_refunded'
+        payment.save(update_fields=['status', 'updated_at'])
+
+        beneficiary = payment.user or (payment.booking.customer if payment.booking else None)
+        if credit_wallet and beneficiary:
+            u = User.objects.select_for_update().get(id=beneficiary.id)
+            u.wallet_balance = (u.wallet_balance + amount).quantize(Decimal('0.01'))
+            u.save(update_fields=['wallet_balance'])
+            WalletTransaction.objects.create(
+                user=u,
+                tx_type='refund',
+                amount=amount,
+                description=f"Admin Refund ({payment.provider_order_id}): {reason}",
+                reference=refund.provider_refund_id,
+                status='completed',
+                balance_after=u.wallet_balance,
+            )
+
+        log_audit(
+            actor=request.user,
+            action='ADMIN_PAYMENT_REFUNDED',
+            resource_type='Payment',
+            resource_id=payment.provider_order_id,
+            details={'refund_id': refund.provider_refund_id, 'amount': str(amount), 'reason': reason},
+        )
+
+    return Response({
+        'message': f'Refund of ₹{amount} processed ({refund.provider_refund_id}).',
+        'payment_status': payment.status,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminOrOps])
+def admin_rail_inventory_view(request):
+    """Real database Train, Station, Availability, and RailRadar API integration status."""
+    q = (request.GET.get('q') or '').strip()
+    trains_qs = Train.objects.filter(is_active=True).select_related('origin_station', 'destination_station').prefetch_related('classes')
+    if q:
+        trains_qs = trains_qs.filter(Q(train_number__icontains=q) | Q(name__icontains=q))
+    trains = list(trains_qs.order_by('train_number')[:40])
+
+    stations_qs = RailwayStation.objects.all()
+    if q:
+        stations_qs = stations_qs.filter(Q(code__icontains=q) | Q(name__icontains=q) | Q(city__icontains=q))
+    stations = list(stations_qs.order_by('priority', 'code')[:40])
+
+    return Response({
+        'summary': {
+            'total_trains': Train.objects.filter(is_active=True).count(),
+            'total_stations': RailwayStation.objects.count(),
+            'rail_bookings_count': RailBooking.objects.count(),
+            'railradar_configured': is_railradar_configured(),
+        },
+        'trains': [
+            {
+                'id': t.id,
+                'train_number': t.train_number,
+                'name': t.name,
+                'train_type': t.train_type,
+                'origin': f"{t.origin_station.name} ({t.origin_station.code})",
+                'destination': f"{t.destination_station.name} ({t.destination_station.code})",
+                'departure_time': t.departure_time,
+                'arrival_time': t.arrival_time,
+                'duration_hours': float(t.duration_hours),
+                'classes': [
+                    {'class_code': c.class_code, 'available_seats': c.available_seats, 'base_fare': float(c.base_fare)}
+                    for c in t.classes.all()
+                ],
+            }
+            for t in trains
+        ],
+        'stations': [
+            {'code': s.code, 'name': s.name, 'city': s.city, 'state': s.state, 'zone': s.zone}
+            for s in stations
+        ],
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminOrOps])
+def admin_bus_inventory_view(request):
+    """Real database Bus Operators, Routes, Trip Schedules, and Seat Availability."""
+    operators = list(Operator.objects.all().order_by('-rating'))
+    routes = list(BusRoute.objects.all().order_by('origin_city')[:50])
+    trips = list(Trip.objects.select_related('operator', 'route').order_by('-departure_datetime')[:40])
+
+    return Response({
+        'summary': {
+            'total_operators': len(operators),
+            'total_routes': BusRoute.objects.count(),
+            'total_trips': Trip.objects.count(),
+            'available_seats': Seat.objects.filter(status='available').count(),
+            'booked_seats': Seat.objects.filter(status='booked').count(),
+        },
+        'operators': [
+            {
+                'id': op.id,
+                'name': op.name,
+                'code': op.code,
+                'rating': float(op.rating),
+                'support_phone': op.support_phone,
+                'support_email': op.support_email,
+                'is_active': op.is_active,
+            }
+            for op in operators
+        ],
+        'routes': [
+            {
+                'id': r.id,
+                'origin_city': r.origin_city,
+                'destination_city': r.destination_city,
+                'distance_km': float(r.distance_km),
+                'estimated_duration_hours': float(r.estimated_duration_hours),
+            }
+            for r in routes
+        ],
+        'trips': [
+            {
+                'id': tr.id,
+                'trip_number': tr.trip_number,
+                'operator_name': tr.operator.name,
+                'route': f"{tr.route.origin_city} → {tr.route.destination_city}",
+                'bus_type': tr.get_bus_type_display(),
+                'bus_registration': tr.bus_registration,
+                'departure_datetime': tr.departure_datetime.isoformat(),
+                'base_fare': float(tr.base_fare),
+                'status': tr.status,
+                'available_seats': tr.available_seats_count(),
+                'total_seats': tr.seats.count(),
+            }
+            for tr in trips
+        ],
     })

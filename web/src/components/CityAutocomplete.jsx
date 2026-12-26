@@ -26,16 +26,25 @@ export default function CityAutocomplete({
   const [loadingRemote, setLoadingRemote] = useState(false);
   const containerRef = useRef(null);
   const inputRef = useRef(null);
+  const remoteCacheRef = useRef(new Map());
 
-  // Fetch remote suggestions when user types (debounced 100ms)
+  // Fetch remote suggestions when user types (debounced 220ms + in-memory cache)
   useEffect(() => {
     if (!fetchSuggestions || !isOpen) return;
+    const cacheKey = (value || '').trim().toLowerCase();
+    if (remoteCacheRef.current.has(cacheKey)) {
+      setRemoteItems(remoteCacheRef.current.get(cacheKey));
+      setLoadingRemote(false);
+      return;
+    }
+
     let cancelled = false;
     const timer = setTimeout(async () => {
       setLoadingRemote(true);
       try {
         const res = await fetchSuggestions(value || '');
         if (!cancelled && Array.isArray(res)) {
+          remoteCacheRef.current.set(cacheKey, res);
           setRemoteItems(res);
         }
       } catch {
@@ -43,7 +52,7 @@ export default function CityAutocomplete({
       } finally {
         if (!cancelled) setLoadingRemote(false);
       }
-    }, 100);
+    }, 220);
 
     return () => {
       cancelled = true;
@@ -73,6 +82,7 @@ export default function CityAutocomplete({
     if (!q) return normalized;
 
     const exactMatch = normalized.some((item) => item.label.toLowerCase() === q);
+    const tokens = q.split(/\s+/).filter(Boolean);
     const codeExact = [];
     const startsWith = [];
     const contains = [];
@@ -82,11 +92,17 @@ export default function CityAutocomplete({
       const lbl = item.label.toLowerCase();
       const sub = item.sublabel.toLowerCase();
       const bdg = (item.badge || '').toLowerCase();
+      const combined = `${lbl} ${sub} ${bdg}`;
       if (bdg && bdg === q) {
         codeExact.push(item);
       } else if (lbl.startsWith(q) || (bdg && bdg.startsWith(q))) {
         startsWith.push(item);
-      } else if (lbl.includes(q) || sub.includes(q) || bdg.includes(q)) {
+      } else if (
+        lbl.includes(q) ||
+        sub.includes(q) ||
+        bdg.includes(q) ||
+        (tokens.length > 1 && tokens.every((t) => combined.includes(t)))
+      ) {
         contains.push(item);
       } else if (exactMatch) {
         // When user focuses a pre-filled exact city name, still show other cities below
@@ -178,7 +194,7 @@ export default function CityAutocomplete({
     return (
       <>
         {text.slice(0, idx)}
-        <span className={theme === 'dark' ? 'text-[#2dd4bf] font-semibold' : 'text-[#0f766e] font-semibold'}>
+        <span className={theme === 'dark' ? 'text-[#38BDF8] font-semibold' : 'text-[#102A43] font-semibold'}>
           {text.slice(idx, idx + q.length)}
         </span>
         {text.slice(idx + q.length)}
@@ -204,8 +220,8 @@ export default function CityAutocomplete({
       <div
         className={`relative rounded-lg border transition-colors ${
           isDark
-            ? 'bg-[#1a1e28] border-white/[0.08] focus-within:border-[#2dd4bf]'
-            : 'bg-[#f5f7fa] border-[#111827]/[0.1] focus-within:border-[#0f766e] focus-within:bg-white'
+            ? 'bg-[#163656] border-white/[0.08] focus-within:border-[#38BDF8]'
+            : 'bg-[#F8FAFC] border-[#E2E8F0] focus-within:border-[#102A43] focus-within:bg-white'
         }`}
       >
         {/* Inline ghost autocomplete text aligned behind input */}
@@ -238,7 +254,7 @@ export default function CityAutocomplete({
           className={`relative z-10 w-full h-10 bg-transparent pl-3 pr-8 text-[14px] focus:outline-none ${
             isDark
               ? 'text-[#eef0f5] placeholder-[#7a8296]'
-              : 'text-[#111827] placeholder-[#6b7487]'
+              : 'text-[#172B4D] placeholder-[#6b7487]'
           }`}
         />
 
@@ -254,7 +270,7 @@ export default function CityAutocomplete({
             className={`absolute right-2 top-1/2 -translate-y-1/2 z-20 p-0.5 rounded-full transition-colors cursor-pointer ${
               isDark
                 ? 'text-[#7a8296] hover:text-[#eef0f5] hover:bg-white/[0.08]'
-                : 'text-[#6b7487] hover:text-[#111827] hover:bg-[#111827]/[0.06]'
+                : 'text-[#6b7487] hover:text-[#172B4D] hover:bg-[#172B4D]/[0.06]'
             }`}
           >
             <X className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -268,7 +284,7 @@ export default function CityAutocomplete({
           className={`absolute left-0 right-0 mt-1.5 rounded-xl border shadow-xl z-50 max-h-64 overflow-y-auto py-1 ${
             isDark
               ? 'bg-[#11141c] border-white/[0.12] text-[#eef0f5]'
-              : 'bg-white border-[#111827]/[0.12] text-[#111827]'
+              : 'bg-white border-[#172B4D]/[0.12] text-[#172B4D]'
           }`}
         >
           {inlineCompletion && (
@@ -276,7 +292,7 @@ export default function CityAutocomplete({
               className={`px-3.5 py-1.5 text-[11px] font-mono border-b flex items-center justify-between ${
                 isDark
                   ? 'border-white/[0.06] text-[#7a8296]'
-                  : 'border-[#111827]/[0.06] text-[#6b7487]'
+                  : 'border-[#172B4D]/[0.06] text-[#6b7487]'
               }`}
             >
               <span>Autocomplete: {inlineCompletion.label}</span>
@@ -305,21 +321,21 @@ export default function CityAutocomplete({
                   className={`w-full text-left px-3.5 py-2 flex items-center justify-between gap-2 text-[13px] transition-colors cursor-pointer ${
                     isDark
                       ? isHighlighted
-                        ? 'bg-[#1a1e28] text-[#eef0f5]'
-                        : 'hover:bg-[#1a1e28]/60 text-[#a3a9b8]'
+                        ? 'bg-[#163656] text-[#eef0f5]'
+                        : 'hover:bg-[#163656]/60 text-[#a3a9b8]'
                       : isHighlighted
-                      ? 'bg-[#f0fdfa] text-[#111827]'
-                      : 'hover:bg-[#f5f7fa] text-[#4b5565]'
+                      ? 'bg-[#F0F9FF] text-[#172B4D]'
+                      : 'hover:bg-[#F8FAFC] text-[#4b5565]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     {isDark ? (
-                      <MapPin className="w-3.5 h-3.5 text-[#2dd4bf] flex-shrink-0" strokeWidth={1.5} />
+                      <MapPin className="w-3.5 h-3.5 text-[#38BDF8] flex-shrink-0" strokeWidth={1.5} />
                     ) : (
-                      <Navigation className="w-3.5 h-3.5 text-[#0f766e] flex-shrink-0" strokeWidth={1.5} />
+                      <Navigation className="w-3.5 h-3.5 text-[#102A43] flex-shrink-0" strokeWidth={1.5} />
                     )}
                     <div className="truncate">
-                      <div className={`font-medium truncate ${isDark ? 'text-[#eef0f5]' : 'text-[#111827]'}`}>
+                      <div className={`font-medium truncate ${isDark ? 'text-[#eef0f5]' : 'text-[#172B4D]'}`}>
                         {highlightMatch(item.label, value)}
                       </div>
                       {item.sublabel && (
@@ -333,8 +349,8 @@ export default function CityAutocomplete({
                     <span
                       className={`text-[11px] font-mono px-2 py-0.5 rounded flex-shrink-0 ${
                         isDark
-                          ? 'bg-[#1a1e28] text-[#2dd4bf] border border-white/[0.08]'
-                          : 'bg-[#eceff4] text-[#0f766e]'
+                          ? 'bg-[#163656] text-[#38BDF8] border border-white/[0.08]'
+                          : 'bg-[#eceff4] text-[#102A43]'
                       }`}
                     >
                       {item.badge}

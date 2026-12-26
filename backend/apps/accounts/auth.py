@@ -100,6 +100,17 @@ class IsAdminOrOps(BasePermission):
         )
 
 
+class IsStrictAdmin(BasePermission):
+    message = 'Administrator role required for this sensitive action.'
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.role == 'admin'
+        )
+
+
 class IsDriver(BasePermission):
     message = 'Driver account required to access driver routes.'
 

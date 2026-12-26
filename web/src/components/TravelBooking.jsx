@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { tripsApi, bookingsApi, paymentsApi, ridesApi, authApi, downloadAuthenticatedFile } from '../api';
+import { openRazorpayCheckout } from '../utils/razorpay';
 import CityAutocomplete from './CityAutocomplete';
 import GoogleRouteMap, { fetchCurrentGpsLocation } from './GoogleRouteMap';
 import VerifiedPaymentSection from './VerifiedPaymentSection';
@@ -537,7 +538,20 @@ export default function TravelBooking({
       });
 
       let ticketInfo = bookingRes.ticket;
-      if (busPayMode !== 'wallet' && bookingRes.razorpay_order?.order_id) {
+      if (busPayMode === 'razorpay') {
+        const order = await paymentsApi.createOrder({
+          purpose: 'bus_booking',
+          reference: bookingRes.booking.booking_reference,
+        });
+        const rzpResponse = await openRazorpayCheckout(order);
+        const verifyRes = await paymentsApi.verifyGateway(rzpResponse);
+        ticketInfo = {
+          ticket_number: verifyRes.ticket_number,
+          qr_token: verifyRes.qr_token,
+          qr_image_url: verifyRes.qr_image_url,
+          pdf_file_path: verifyRes.pdf_file_path,
+        };
+      } else if (busPayMode !== 'wallet' && bookingRes.razorpay_order?.order_id) {
         const verifyRes = await paymentsApi.verify({
           provider_order_id: bookingRes.razorpay_order.order_id,
           booking_reference: bookingRes.booking.booking_reference,
@@ -582,22 +596,32 @@ export default function TravelBooking({
   const grandTotal = baseTotal + gst;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8 space-y-8 rt-enter">
-      {/* Unified Pickup & Destination Console */}
-      <div className="bg-[#0b0d14] rounded-2xl p-6 sm:p-8 text-[#eef0f5] border border-white/[0.08] space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <h1 className="text-[28px] sm:text-[32px] font-medium tracking-tight leading-tight">
-              Book your travel
-            </h1>
-            <p className="text-[14px] text-[#a3a9b8]">
-              {currentModeObj.subtitle}
-            </p>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8 rt-enter">
+      {/* Photo Hero + Unified Pickup & Destination Console */}
+      <div className="relative overflow-hidden rounded-2xl bg-[#102A43] text-[#eef0f5] border border-[#E2E8F0] shadow-sm">
+        <div
+          className="relative px-6 sm:px-8 pt-8 pb-6 bg-cover bg-center"
+          style={{
+            backgroundImage:
+              "linear-gradient(95deg, rgba(16,42,67,0.93) 0%, rgba(16,42,67,0.74) 55%, rgba(16,42,67,0.35) 100%), url('/images/hero-bike.jpg')",
+          }}
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5 max-w-xl">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full text-[#38BDF8]">
+                Bike Taxi &amp; City Rides · Pickup → Destination
+              </span>
+              <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-white leading-tight">
+                Ride Smart, Reach Faster
+              </h1>
+              <p className="text-[14px] text-slate-200">
+                {currentModeObj.subtitle}
+              </p>
+            </div>
           </div>
-          <span className="text-[12px] font-mono text-[#7a8296]">
-            Pickup → Destination · All-India autocomplete
-          </span>
         </div>
+
+        <div className="p-5 sm:p-6 bg-[#102A43] space-y-5">
 
         {/* 5 Travel Mode Options */}
         <div className="flex flex-wrap gap-2">
@@ -611,11 +635,11 @@ export default function TravelBooking({
                 onClick={() => handleModeSwitch(m.id)}
                 className={`h-9 px-3.5 rounded-lg text-[13px] font-medium flex items-center gap-2 border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#1a1e28] text-[#eef0f5] border-[#2dd4bf]/60'
+                    ? 'bg-[#163656] text-[#eef0f5] border-[#38BDF8]/60'
                     : 'bg-[#11141c] text-[#a3a9b8] border-white/[0.08] hover:text-[#eef0f5] hover:border-white/[0.16]'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${active ? 'text-[#2dd4bf]' : 'text-[#7a8296]'}`} strokeWidth={1.5} />
+                <Icon className={`w-4 h-4 ${active ? 'text-[#38BDF8]' : 'text-[#7a8296]'}`} strokeWidth={1.5} />
                 <span>{m.label}</span>
               </button>
             );
@@ -640,7 +664,7 @@ export default function TravelBooking({
                 }
               }}
               title="Use current GPS location"
-              className="absolute right-0 top-0 text-[12px] font-medium text-[#2dd4bf] hover:text-[#5eead4] flex items-center gap-1 transition-colors cursor-pointer z-10"
+              className="absolute right-0 top-0 text-[12px] font-medium text-[#38BDF8] hover:text-[#5eead4] flex items-center gap-1 transition-colors cursor-pointer z-10"
             >
               <LocateFixed className="w-3.5 h-3.5" strokeWidth={1.5} />
               <span>Use GPS</span>
@@ -675,7 +699,7 @@ export default function TravelBooking({
               type="button"
               onClick={handleSwapLocations}
               title="Swap pickup & destination"
-              className="absolute right-0 top-0 text-[12px] font-medium text-[#2dd4bf] hover:text-[#5eead4] flex items-center gap-1 transition-colors cursor-pointer z-10"
+              className="absolute right-0 top-0 text-[12px] font-medium text-[#38BDF8] hover:text-[#5eead4] flex items-center gap-1 transition-colors cursor-pointer z-10"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" strokeWidth={1.5} />
               <span>Swap</span>
@@ -742,7 +766,7 @@ export default function TravelBooking({
                   runSearch({ sub: nextSub });
                 }
               }}
-              className="w-full h-10 bg-[#1a1e28] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3 text-[14px] focus:outline-none focus:border-[#2dd4bf]"
+              className="w-full h-10 bg-[#163656] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3 text-[14px] focus:outline-none focus:border-[#38BDF8]"
             >
               {(SUB_OPTIONS[travelMode] || ['Standard']).map((opt) => (
                 <option key={opt} value={opt}>
@@ -756,7 +780,7 @@ export default function TravelBooking({
             <button
               type="button"
               onClick={() => runSearch()}
-              className="w-full h-10 bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98]"
+              className="w-full h-10 bg-[#FF8A3D] hover:bg-[#f97316] text-white font-semibold px-4 rounded-xl text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98]"
             >
               <Search className="w-4 h-4" strokeWidth={1.5} />
               <span>Check fares</span>
@@ -768,12 +792,12 @@ export default function TravelBooking({
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 text-[12px] text-[#a3a9b8]">
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2">
-              <span className="text-[#2dd4bf] font-medium">Date</span>
+              <span className="text-[#38BDF8] font-medium">Date</span>
               <input
                 type="date"
                 value={journeyDate}
                 onChange={(e) => setJourneyDate(e.target.value)}
-                className="rt-date-input bg-[#0f1f24] border border-[#2dd4bf]/55 hover:border-[#2dd4bf] rounded-md px-2.5 py-1 text-[12.5px] text-[#f0fdfa] font-mono font-medium focus:outline-none focus:border-[#2dd4bf] focus:ring-2 focus:ring-[#2dd4bf]/25 tabular-nums cursor-pointer"
+                className="rt-date-input bg-[#0f1f24] border border-[#38BDF8]/55 hover:border-[#38BDF8] rounded-md px-2.5 py-1 text-[12.5px] text-[#F0F9FF] font-mono font-medium focus:outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/25 tabular-nums cursor-pointer"
               />
             </label>
 
@@ -813,12 +837,13 @@ export default function TravelBooking({
                   setDropCoords(null);
                   runSearch({ mode: q.mode, sub: nextSub, pAddr: q.p, dAddr: q.d, pCoords: null, dCoords: null });
                 }}
-                className="px-2.5 py-1 rounded-md bg-[#11141c] hover:bg-[#1a1e28] text-[#a3a9b8] hover:text-[#eef0f5] border border-white/[0.08] transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-md bg-[#11141c] hover:bg-[#163656] text-[#a3a9b8] hover:text-[#eef0f5] border border-white/[0.08] transition-colors cursor-pointer"
               >
                 {q.label}
               </button>
             ))}
           </div>
+        </div>
         </div>
       </div>
 
@@ -833,17 +858,17 @@ export default function TravelBooking({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Available Vehicles for Selected Travel Mode */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#111827]/[0.08]">
+          <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
               <div>
-                <h2 className="text-[16px] font-medium text-[#111827]">
+                <h2 className="text-[16px] font-medium text-[#172B4D]">
                   {currentModeObj.label} options
                 </h2>
                 <p className="text-[12px] text-[#6b7487] font-mono tabular-nums">
                   {tripMeta.distance_km} km · ~{tripMeta.duration_mins} min · {subOption}
                 </p>
               </div>
-              <span className="text-[12px] font-mono text-[#0f766e]">Driver dispatch</span>
+              <span className="text-[12px] font-mono text-[#102A43]">Driver dispatch</span>
             </div>
 
             {loadingFares ? (
@@ -859,16 +884,16 @@ export default function TravelBooking({
                       onClick={() => setSelectedRideType(opt.ride_type)}
                       className={`w-full p-3.5 rounded-xl border flex items-center justify-between text-left transition-colors cursor-pointer ${
                         isSelected
-                          ? 'border-[#0f766e] bg-[#f0fdfa]/60'
-                          : 'border-[#111827]/[0.08] hover:border-[#111827]/20 bg-white'
+                          ? 'border-[#102A43] bg-[#F0F9FF]/60'
+                          : 'border-[#E2E8F0] hover:border-[#172B4D]/20 bg-white'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-lg bg-[#f5f7fa] border border-[#111827]/[0.06] flex items-center justify-center flex-shrink-0">
+                        <div className="w-9 h-9 rounded-lg bg-[#F8FAFC] border border-[#172B4D]/[0.06] flex items-center justify-center flex-shrink-0">
                           {renderVehicleIcon(opt.ride_type)}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-medium text-[#111827] text-[14px] truncate">{opt.name}</div>
+                          <div className="font-medium text-[#172B4D] text-[14px] truncate">{opt.name}</div>
                           <div className="text-[12px] text-[#6b7487] truncate">
                             {opt.note || `${opt.eta_pickup_mins} min pickup`}
                           </div>
@@ -876,7 +901,7 @@ export default function TravelBooking({
                       </div>
 
                       <div className="text-right pl-2 flex-shrink-0">
-                        <div className="font-mono font-medium text-[#111827] text-[16px] tabular-nums">
+                        <div className="font-mono font-medium text-[#172B4D] text-[16px] tabular-nums">
                           ₹{Number(opt.fare).toFixed(0)}
                         </div>
                         <div className="text-[11px] font-mono text-[#6b7487] tabular-nums">
@@ -890,7 +915,7 @@ export default function TravelBooking({
             )}
 
             {!activeRide && (
-              <div className="space-y-4 pt-3 border-t border-[#111827]/[0.08]">
+              <div className="space-y-4 pt-3 border-t border-[#E2E8F0]">
                 {/* Multi-stop intermediate stops */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-[12px]">
@@ -900,7 +925,7 @@ export default function TravelBooking({
                     <button
                       type="button"
                       onClick={() => setShowStopInput(!showStopInput)}
-                      className="text-[#0f766e] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-[#102A43] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
                       Add stop (+₹30)
@@ -909,9 +934,9 @@ export default function TravelBooking({
                   {waypoints.map((wp, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between bg-[#f5f7fa] px-3 py-1.5 rounded-lg text-[12px] border border-[#111827]/[0.06]"
+                      className="flex items-center justify-between bg-[#F8FAFC] px-3 py-1.5 rounded-lg text-[12px] border border-[#172B4D]/[0.06]"
                     >
-                      <span className="truncate text-[#111827]">
+                      <span className="truncate text-[#172B4D]">
                         Stop {idx + 1}: {wp}
                       </span>
                       <button
@@ -930,7 +955,7 @@ export default function TravelBooking({
                         value={newStopInput}
                         onChange={(e) => setNewStopInput(e.target.value)}
                         placeholder="Add stop address"
-                        className="flex-1 h-8 bg-[#f5f7fa] border border-[#111827]/15 rounded-lg px-2.5 text-[12px]"
+                        className="flex-1 h-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[12px]"
                       />
                       <button
                         type="button"
@@ -941,7 +966,7 @@ export default function TravelBooking({
                             setShowStopInput(false);
                           }
                         }}
-                        className="h-8 px-3 bg-[#111827] text-white text-[12px] rounded-lg cursor-pointer"
+                        className="h-8 px-3 bg-[#172B4D] text-white text-[12px] rounded-lg cursor-pointer"
                       >
                         Add
                       </button>
@@ -959,13 +984,13 @@ export default function TravelBooking({
                         value={promoCode}
                         onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                         placeholder="Promo code (e.g. RAFTAAR50)"
-                        className="w-full h-9 bg-[#f5f7fa] border border-[#111827]/15 rounded-lg pl-8 pr-2.5 text-[12px] font-mono"
+                        className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg pl-8 pr-2.5 text-[12px] font-mono"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => handleApplyPromo()}
-                      className="h-9 px-3 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#111827] text-[12px] font-medium rounded-lg cursor-pointer"
+                      className="h-9 px-3 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#172B4D] text-[12px] font-medium rounded-lg cursor-pointer"
                     >
                       Apply
                     </button>
@@ -977,7 +1002,7 @@ export default function TravelBooking({
                           key={pr.code}
                           type="button"
                           onClick={() => handleApplyPromo(pr.code)}
-                          className="text-[11px] font-mono bg-[#f5f7fa] hover:bg-[#f0fdfa] text-[#0f766e] px-2 py-0.5 rounded border border-[#111827]/[0.08] cursor-pointer"
+                          className="text-[11px] font-mono bg-[#F8FAFC] hover:bg-[#F0F9FF] text-[#102A43] px-2 py-0.5 rounded border border-[#E2E8F0] cursor-pointer"
                         >
                           {pr.code}
                         </button>
@@ -1028,7 +1053,7 @@ export default function TravelBooking({
                   type="button"
                   disabled={requestingRide || estimates.length === 0 || !ridePayVerification?.ready}
                   onClick={handleRequestVehicle}
-                  className="w-full h-11 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                  className="w-full h-11 bg-[#102A43] hover:bg-[#163656] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
                 >
                   <span>
                     {requestingRide ? 'Sending request to drivers...' : `Book ${currentModeObj.label.toLowerCase()}`}
@@ -1042,7 +1067,7 @@ export default function TravelBooking({
 
         {/* Right: Real Google Maps Live Route & Dispatch Status */}
         <div className="lg:col-span-7">
-          <div className="bg-white rounded-2xl border border-[#111827]/[0.08] overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
             <GoogleRouteMap
               origin={pickup}
               destination={destination}
@@ -1061,21 +1086,21 @@ export default function TravelBooking({
             />
 
             {activeRide && (
-              <div className="bg-[#0b0d14] text-[#eef0f5] px-5 py-2.5 flex items-center justify-between text-[12px] border-t border-white/[0.08]">
+              <div className="bg-[#102A43] text-[#eef0f5] px-5 py-2.5 flex items-center justify-between text-[12px] border-t border-white/[0.08]">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#4cc38a] animate-pulse"></span>
+                  <span className="w-2 h-2 rounded-full bg-[#4cc38a] ring-2 ring-[#4cc38a]/25"></span>
                   <span className="font-mono font-medium">{activeRide.status_display}</span>
                 </div>
-                <span className="font-mono text-[#2dd4bf]">{progressPercent}% trip progress</span>
+                <span className="font-mono text-[#38BDF8]">{progressPercent}% trip progress</span>
               </div>
             )}
 
             {activeRide ? (
-              <div className="p-6 space-y-5 bg-[#f5f7fa] border-t border-[#111827]/[0.08]">
-                <div className="flex items-center justify-between pb-4 border-b border-[#111827]/[0.08]">
+              <div className="p-6 space-y-5 bg-[#F8FAFC] border-t border-[#E2E8F0]">
+                <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
                   <div>
                     <span className="text-[12px] text-[#6b7487] block">Booking reference</span>
-                    <div className="font-mono font-medium text-[#111827] text-[15px]">
+                    <div className="font-mono font-medium text-[#172B4D] text-[15px]">
                       {activeRide.ride_reference}
                     </div>
                   </div>
@@ -1084,18 +1109,18 @@ export default function TravelBooking({
                       {activeRide.travel_mode_display}
                       {activeRide.trip_sub_option ? ` · ${activeRide.trip_sub_option}` : ''}
                     </span>
-                    <div className="font-medium text-[#0f766e] text-[14px]">{activeRide.status_display}</div>
+                    <div className="font-medium text-[#102A43] text-[14px]">{activeRide.status_display}</div>
                   </div>
                 </div>
 
                 {activeRide.driver && (
-                  <div className="bg-white p-4 rounded-xl border border-[#111827]/[0.08] flex items-center justify-between">
+                  <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[#eceff4] text-[#111827] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-[#eceff4] text-[#172B4D] flex items-center justify-center">
                         <UserCheck className="w-5 h-5" strokeWidth={1.5} />
                       </div>
                       <div>
-                        <div className="font-medium text-[#111827] text-[14px]">
+                        <div className="font-medium text-[#172B4D] text-[14px]">
                           {activeRide.driver.first_name || activeRide.driver.username}
                         </div>
                         <div className="text-[12px] text-[#6b7487] font-mono">
@@ -1107,7 +1132,7 @@ export default function TravelBooking({
 
                     <div className="text-right">
                       <span className="text-[12px] text-[#6b7487] block">Start OTP</span>
-                      <div className="text-[16px] font-mono font-medium text-[#111827] tabular-nums">
+                      <div className="text-[16px] font-mono font-medium text-[#172B4D] tabular-nums">
                         {activeRide.start_otp || '----'}
                       </div>
                     </div>
@@ -1121,11 +1146,11 @@ export default function TravelBooking({
                 )}
 
                 {activeRide.status !== 'completed' && activeRide.status !== 'cancelled' && (
-                  <div className="bg-white p-4 rounded-xl border border-[#111827]/[0.08] space-y-3">
+                  <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5">
-                        <div className="text-[13px] font-medium text-[#111827] flex items-center gap-2">
-                          <Radio className="w-4 h-4 text-[#0f766e]" strokeWidth={1.5} />
+                        <div className="text-[13px] font-medium text-[#172B4D] flex items-center gap-2">
+                          <Radio className="w-4 h-4 text-[#102A43]" strokeWidth={1.5} />
                           <span>
                             {activeRide.status === 'matching'
                               ? 'Sent to all online drivers'
@@ -1144,7 +1169,7 @@ export default function TravelBooking({
                           <button
                             type="button"
                             onClick={handleCopyShareLink}
-                            className="h-8 px-2.5 rounded-lg bg-[#eceff4] hover:bg-[#e2e8f0] text-[#111827] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                            className="h-8 px-2.5 rounded-lg bg-[#eceff4] hover:bg-[#e2e8f0] text-[#172B4D] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
                           >
                             <Share2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                             <span>{shareCopied ? 'Link copied' : 'Share trip'}</span>
@@ -1173,19 +1198,19 @@ export default function TravelBooking({
                 )}
 
                 {activeRide.status === 'completed' && (
-                  <div className="bg-white p-5 rounded-xl border border-[#111827]/[0.08] space-y-4">
+                  <div className="bg-white p-5 rounded-xl border border-[#E2E8F0] space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 text-[#16a34a] font-medium text-[14px]">
                         <Check className="w-4 h-4" strokeWidth={1.75} />
                         <span>Trip completed</span>
                       </div>
-                      <span className="text-[14px] font-mono font-medium text-[#111827] tabular-nums">
+                      <span className="text-[14px] font-mono font-medium text-[#172B4D] tabular-nums">
                         ₹{activeRide.final_fare}
                       </span>
                     </div>
 
                     {!rated ? (
-                      <div className="space-y-3 pt-3 border-t border-[#111827]/[0.08]">
+                      <div className="space-y-3 pt-3 border-t border-[#E2E8F0]">
                         <label className="text-[13px] text-[#4b5565] block">Rate your driver</label>
                         <div className="flex items-center gap-1.5">
                           {[1, 2, 3, 4, 5].map((star) => (
@@ -1204,32 +1229,32 @@ export default function TravelBooking({
                           value={feedback}
                           onChange={(e) => setFeedback(e.target.value)}
                           placeholder="Optional feedback"
-                          className="w-full h-9 bg-[#f5f7fa] border border-[#111827]/15 rounded-lg px-3 text-[13px] focus:outline-none focus:border-[#0f766e]"
+                          className="w-full h-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 text-[13px] focus:outline-none focus:border-[#102A43]"
                         />
                         <div className="flex gap-2">
                           <button
                             type="button"
                             onClick={submitRating}
-                            className="h-9 bg-[#0f766e] hover:bg-[#115e59] text-white text-[13px] font-medium px-4 rounded-lg cursor-pointer"
+                            className="h-9 bg-[#102A43] hover:bg-[#163656] text-white text-[13px] font-medium px-4 rounded-lg cursor-pointer"
                           >
                             Submit rating
                           </button>
                           <button
                             type="button"
                             onClick={() => setActiveRide(null)}
-                            className="h-9 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#111827] text-[13px] font-medium px-4 rounded-lg cursor-pointer"
+                            className="h-9 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#172B4D] text-[13px] font-medium px-4 rounded-lg cursor-pointer"
                           >
                             Book another trip
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="text-[13px] text-[#4b5565] flex items-center justify-between pt-2 border-t border-[#111827]/[0.08]">
+                      <div className="text-[13px] text-[#4b5565] flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
                         <span>Rating recorded ({rating}/5)</span>
                         <button
                           type="button"
                           onClick={() => setActiveRide(null)}
-                          className="h-8 bg-[#111827] text-white text-[12px] font-medium px-3 rounded-lg cursor-pointer"
+                          className="h-8 bg-[#172B4D] text-white text-[12px] font-medium px-3 rounded-lg cursor-pointer"
                         >
                           Book another trip
                         </button>
@@ -1249,10 +1274,10 @@ export default function TravelBooking({
 
       {/* Scheduled Express Coaches (shown when Outside City is selected) */}
       {travelMode === 'outside_city' && coaches.length > 0 && (
-        <div className="space-y-4 pt-4 border-t border-[#111827]/[0.08]">
+        <div className="space-y-4 pt-4 border-t border-[#E2E8F0]">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-[18px] font-medium text-[#111827]">
+              <h2 className="text-[18px] font-medium text-[#172B4D]">
                 Scheduled express coaches ({coaches.length})
               </h2>
               <p className="text-[13px] text-[#6b7487]">
@@ -1273,14 +1298,14 @@ export default function TravelBooking({
                     key={trip.id}
                     className={`bg-white rounded-xl p-5 border transition-colors ${
                       isSelected
-                        ? 'border-[#0f766e] bg-[#f0fdfa]/30'
-                        : 'border-[#111827]/[0.08] hover:border-[#111827]/20'
+                        ? 'border-[#102A43] bg-[#F0F9FF]/30'
+                        : 'border-[#E2E8F0] hover:border-[#172B4D]/20'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4 mb-3">
                       <div>
                         <div className="flex items-center gap-2.5">
-                          <span className="font-medium text-[#111827] text-[15px]">{trip.operator.name}</span>
+                          <span className="font-medium text-[#172B4D] text-[15px]">{trip.operator.name}</span>
                           <span className="text-[12px] font-mono text-[#4b5565] bg-[#eceff4] px-2 py-0.5 rounded tabular-nums">
                             {trip.operator.rating} rating
                           </span>
@@ -1291,16 +1316,16 @@ export default function TravelBooking({
                       </div>
 
                       <div className="text-right">
-                        <div className="text-[20px] font-mono font-medium text-[#111827] tabular-nums">
+                        <div className="text-[20px] font-mono font-medium text-[#172B4D] tabular-nums">
                           ₹{Number(trip.base_fare).toFixed(0)}
                         </div>
                         <span className="text-[12px] text-[#6b7487]">per berth</span>
                       </div>
                     </div>
 
-                    <div className="bg-[#f5f7fa] rounded-lg p-3 mb-3 grid grid-cols-3 gap-2 items-center border border-[#111827]/[0.06]">
+                    <div className="bg-[#F8FAFC] rounded-lg p-3 mb-3 grid grid-cols-3 gap-2 items-center border border-[#172B4D]/[0.06]">
                       <div>
-                        <div className="text-[14px] font-mono font-medium text-[#111827] tabular-nums">
+                        <div className="text-[14px] font-mono font-medium text-[#172B4D] tabular-nums">
                           {depDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </div>
                         <div className="text-[12px] text-[#4b5565] truncate">{trip.route.origin_city}</div>
@@ -1311,30 +1336,30 @@ export default function TravelBooking({
                           {trip.route.estimated_duration_hours}h
                         </span>
                         <div className="w-full flex items-center my-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0f766e]"></span>
-                          <span className="flex-1 h-px bg-[#111827]/15"></span>
-                          <span className="w-1.5 h-1.5 rounded-full border border-[#0f766e] bg-white"></span>
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#102A43]"></span>
+                          <span className="flex-1 h-px bg-[#172B4D]/15"></span>
+                          <span className="w-1.5 h-1.5 rounded-full border border-[#102A43] bg-white"></span>
                         </div>
-                        <span className="text-[11px] font-mono text-[#0f766e] tabular-nums">
+                        <span className="text-[11px] font-mono text-[#102A43] tabular-nums">
                           {trip.available_seats} seats
                         </span>
                       </div>
 
                       <div className="text-right">
-                        <div className="text-[14px] font-mono font-medium text-[#111827] tabular-nums">
+                        <div className="text-[14px] font-mono font-medium text-[#172B4D] tabular-nums">
                           {arrDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </div>
                         <div className="text-[12px] text-[#4b5565] truncate">{trip.route.destination_city}</div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between text-[12px] text-[#6b7487] pt-2 border-t border-[#111827]/[0.06] gap-3">
+                    <div className="flex flex-wrap items-center justify-between text-[12px] text-[#6b7487] pt-2 border-t border-[#172B4D]/[0.06] gap-3">
                       <div className="truncate max-w-md">Boarding: {trip.boarding_point}</div>
                       <button
                         type="button"
                         onClick={() => handleSelectCoach(trip)}
                         className={`px-4 h-8 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                          isSelected ? 'bg-[#0f766e] text-white' : 'bg-[#111827] hover:bg-[#1f2937] text-white'
+                          isSelected ? 'bg-[#102A43] text-white' : 'bg-[#172B4D] hover:bg-[#1E3A5F] text-white'
                         }`}
                       >
                         {isSelected ? 'Selecting seats' : 'Select coach seats'}
@@ -1347,18 +1372,18 @@ export default function TravelBooking({
 
             {selectedTrip && (
               <div className="lg:col-span-5">
-                <div className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] sticky top-24 space-y-5">
-                  <div className="flex items-start justify-between pb-4 border-b border-[#111827]/[0.08]">
+                <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] sticky top-24 space-y-5">
+                  <div className="flex items-start justify-between pb-4 border-b border-[#E2E8F0]">
                     <div>
-                      <h3 className="font-medium text-[#111827] text-[16px]">Select berths</h3>
+                      <h3 className="font-medium text-[#172B4D] text-[16px]">Select berths</h3>
                       <p className="text-[13px] text-[#6b7487] font-mono">
                         {selectedTrip.operator.name} · {selectedTrip.trip_number}
                       </p>
                     </div>
 
                     {holdExpiry && (
-                      <div className="bg-[#eceff4] text-[#111827] px-2.5 py-1 rounded-md text-[12px] font-mono tabular-nums flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-[#0f766e]" strokeWidth={1.5} />
+                      <div className="bg-[#eceff4] text-[#172B4D] px-2.5 py-1 rounded-md text-[12px] font-mono tabular-nums flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#102A43]" strokeWidth={1.5} />
                         <span>
                           Hold {Math.floor(holdTimer / 60)}:{(holdTimer % 60).toString().padStart(2, '0')}
                         </span>
@@ -1371,7 +1396,7 @@ export default function TravelBooking({
                       type="button"
                       onClick={() => setActiveDeck('lower')}
                       className={`flex-1 h-8 rounded-md transition-colors cursor-pointer ${
-                        activeDeck === 'lower' ? 'bg-white text-[#111827]' : 'text-[#4b5565]'
+                        activeDeck === 'lower' ? 'bg-white text-[#172B4D]' : 'text-[#4b5565]'
                       }`}
                     >
                       Lower deck
@@ -1380,14 +1405,14 @@ export default function TravelBooking({
                       type="button"
                       onClick={() => setActiveDeck('upper')}
                       className={`flex-1 h-8 rounded-md transition-colors cursor-pointer ${
-                        activeDeck === 'upper' ? 'bg-white text-[#111827]' : 'text-[#4b5565]'
+                        activeDeck === 'upper' ? 'bg-white text-[#172B4D]' : 'text-[#4b5565]'
                       }`}
                     >
                       Upper deck
                     </button>
                   </div>
 
-                  <div className="bg-[#f5f7fa] border border-[#111827]/[0.08] rounded-xl p-4">
+                  <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
                     <div className="grid grid-cols-3 gap-3">
                       {tripDetail?.seats
                         ?.filter((s) => s.deck === activeDeck)
@@ -1404,12 +1429,12 @@ export default function TravelBooking({
                               onClick={() => toggleSeatSelection(seat)}
                               className={`relative p-3 rounded-lg border text-center transition-colors flex flex-col items-center justify-center h-16 cursor-pointer ${
                                 isSelected
-                                  ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                                  ? 'bg-[#102A43] text-white border-[#102A43]'
                                   : isBooked
                                   ? 'bg-[#e2e8f0] text-[#94a3b8] border-transparent cursor-not-allowed'
                                   : isHeldByOther
                                   ? 'bg-amber-50 text-amber-800 border-amber-300 cursor-not-allowed'
-                                  : 'bg-white hover:bg-[#f0fdfa] text-[#111827] border-[#111827]/15'
+                                  : 'bg-white hover:bg-[#F0F9FF] text-[#172B4D] border-[#E2E8F0]'
                               }`}
                             >
                               <span className="text-[13px] font-mono font-medium">{seat.seat_label}</span>
@@ -1423,23 +1448,23 @@ export default function TravelBooking({
                   </div>
 
                   {selectedSeats.length > 0 && (
-                    <div className="space-y-3 pt-3 border-t border-[#111827]/[0.08]">
+                    <div className="space-y-3 pt-3 border-t border-[#E2E8F0]">
                       <div className="flex justify-between text-[13px]">
                         <span className="text-[#4b5565]">Berths</span>
-                        <span className="font-mono font-medium text-[#111827]">
+                        <span className="font-mono font-medium text-[#172B4D]">
                           {selectedSeats.map((s) => s.seat_label).join(', ')}
                         </span>
                       </div>
                       <div className="flex justify-between text-[14px]">
                         <span className="text-[#4b5565]">Total with 5% GST</span>
-                        <span className="font-mono font-medium text-[#111827] tabular-nums">
+                        <span className="font-mono font-medium text-[#172B4D] tabular-nums">
                           ₹{grandTotal.toFixed(2)}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={startCheckout}
-                        className="w-full h-10 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium px-4 rounded-lg text-[13px] flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full h-10 bg-[#102A43] hover:bg-[#163656] text-white font-medium px-4 rounded-lg text-[13px] flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <span>Continue to passenger details</span>
                         <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
@@ -1455,17 +1480,17 @@ export default function TravelBooking({
 
       {/* Passenger Checkout Modal */}
       {isCheckingOut && !confirmedBookingData && (
-        <div className="fixed inset-0 bg-[#0b0d14]/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto border border-[#111827]/[0.08]">
-            <div className="flex items-start justify-between pb-4 border-b border-[#111827]/[0.08]">
+        <div className="fixed inset-0 bg-[#102A43]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto border border-[#E2E8F0]">
+            <div className="flex items-start justify-between pb-4 border-b border-[#E2E8F0]">
               <div>
-                <h3 className="text-[18px] font-medium text-[#111827]">Passenger details</h3>
+                <h3 className="text-[18px] font-medium text-[#172B4D]">Passenger details</h3>
                 <p className="text-[13px] text-[#6b7487]">Required for boarding verification</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCheckingOut(false)}
-                className="text-[#6b7487] hover:text-[#111827] p-1 cursor-pointer"
+                className="text-[#6b7487] hover:text-[#172B4D] p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
@@ -1473,8 +1498,8 @@ export default function TravelBooking({
 
             <div className="space-y-4">
               {passengers.map((p, idx) => (
-                <div key={idx} className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-3">
-                  <div className="text-[12px] font-mono text-[#0f766e] font-medium">
+                <div key={idx} className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-3">
+                  <div className="text-[12px] font-mono text-[#102A43] font-medium">
                     Seat {p.seat_label} · Passenger {idx + 1}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1484,7 +1509,7 @@ export default function TravelBooking({
                         type="text"
                         value={p.name}
                         onChange={(e) => handlePassengerChange(idx, 'name', e.target.value)}
-                        className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-3 text-[13px]"
+                        className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-3 text-[13px]"
                         required
                       />
                     </div>
@@ -1496,7 +1521,7 @@ export default function TravelBooking({
                         max="100"
                         value={p.age}
                         onChange={(e) => handlePassengerChange(idx, 'age', parseInt(e.target.value, 10) || 25)}
-                        className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-3 text-[13px] tabular-nums"
+                        className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-3 text-[13px] tabular-nums"
                       />
                     </div>
                   </div>
@@ -1529,8 +1554,8 @@ export default function TravelBooking({
               compact
             />
 
-            <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-2 text-[13px]">
-              <div className="flex justify-between font-medium text-[#111827]">
+            <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-2 text-[13px]">
+              <div className="flex justify-between font-medium text-[#172B4D]">
                 <span>Total payable</span>
                 <span className="font-mono tabular-nums">₹{grandTotal.toFixed(2)}</span>
               </div>
@@ -1540,9 +1565,9 @@ export default function TravelBooking({
               type="button"
               disabled={isProcessingPayment || !busPayVerification?.ready || (isFirebaseClientConfigured() && !bookingOtpToken)}
               onClick={processSandboxPayment}
-              className="w-full h-11 bg-[#111827] hover:bg-[#1f2937] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full h-11 bg-[#172B4D] hover:bg-[#1E3A5F] text-white font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <Shield className="w-4 h-4 text-[#2dd4bf]" strokeWidth={1.5} />
+              <Shield className="w-4 h-4 text-[#38BDF8]" strokeWidth={1.5} />
               <span>
                 {isProcessingPayment
                   ? 'Confirming verified payment...'
@@ -1557,29 +1582,29 @@ export default function TravelBooking({
 
       {/* Confirmed Digital Ticket Modal */}
       {confirmedBookingData && (
-        <div className="fixed inset-0 bg-[#0b0d14]/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 space-y-6 border border-[#111827]/[0.08]">
+        <div className="fixed inset-0 bg-[#102A43]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 space-y-6 border border-[#E2E8F0]">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-[#16a34a]/10 text-[#16a34a] flex items-center justify-center">
                 <Check className="w-5 h-5" strokeWidth={1.75} />
               </div>
               <div>
-                <h3 className="text-[20px] font-medium text-[#111827]">Booking confirmed</h3>
+                <h3 className="text-[20px] font-medium text-[#172B4D]">Booking confirmed</h3>
                 <p className="text-[13px] text-[#6b7487]">Digital boarding pass and PDF ticket ready</p>
               </div>
             </div>
 
-            <div className="border border-[#111827]/[0.1] rounded-xl p-5 bg-[#f5f7fa] space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#111827]/[0.08]">
+            <div className="border border-[#E2E8F0] rounded-xl p-5 bg-[#F8FAFC] space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
                 <div>
                   <span className="text-[12px] text-[#6b7487] block">Booking reference</span>
-                  <span className="font-mono font-medium text-[#0f766e]">
+                  <span className="font-mono font-medium text-[#102A43]">
                     {confirmedBookingData.booking_reference}
                   </span>
                 </div>
                 <div className="text-right">
                   <span className="text-[12px] text-[#6b7487] block">Ticket number</span>
-                  <span className="font-mono font-medium text-[#111827] text-[13px]">
+                  <span className="font-mono font-medium text-[#172B4D] text-[13px]">
                     {confirmedBookingData.ticket?.ticket_number}
                   </span>
                 </div>
@@ -1587,7 +1612,7 @@ export default function TravelBooking({
 
               <div className="flex items-center justify-between gap-4">
                 <div className="space-y-1 text-[13px] text-[#4b5565]">
-                  <div className="text-[15px] font-medium text-[#111827]">
+                  <div className="text-[15px] font-medium text-[#172B4D]">
                     {selectedTrip.route.origin_city} → {selectedTrip.route.destination_city}
                   </div>
                   <div>Passengers: {confirmedBookingData.passenger_summary}</div>
@@ -1596,7 +1621,7 @@ export default function TravelBooking({
                   <img
                     src={confirmedBookingData.ticket.qr_image_url}
                     alt="Ticket QR"
-                    className="w-20 h-20 bg-white p-1.5 rounded border border-[#111827]/[0.08]"
+                    className="w-20 h-20 bg-white p-1.5 rounded border border-[#E2E8F0]"
                   />
                 )}
               </div>
@@ -1606,7 +1631,7 @@ export default function TravelBooking({
               <button
                 type="button"
                 onClick={() => downloadAuthenticatedFile(`/api/tickets/${encodeURIComponent(confirmedBookingData.ticket?.ticket_number)}/pdf/`, `${confirmedBookingData.ticket?.ticket_number || 'ticket'}.pdf`)}
-                className="flex-1 h-10 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium px-4 rounded-lg text-[13px] flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 h-10 bg-[#102A43] hover:bg-[#163656] text-white font-medium px-4 rounded-lg text-[13px] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" strokeWidth={1.5} />
                 <span>Download PDF ticket</span>
@@ -1620,7 +1645,7 @@ export default function TravelBooking({
                   setSelectedTrip(null);
                   if (onViewBookings) onViewBookings();
                 }}
-                className="flex-1 h-10 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#111827] font-medium px-4 rounded-lg text-[13px] cursor-pointer"
+                className="flex-1 h-10 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#172B4D] font-medium px-4 rounded-lg text-[13px] cursor-pointer"
               >
                 View in bookings
               </button>

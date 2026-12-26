@@ -18,6 +18,13 @@ from apps.support.models import log_audit
 from .models import Payment, PaymentEvent, Refund, VerifiedBankTransaction
 from .serializers import PaymentSerializer
 from .verifier import verify_external_payment_utr, PaymentVerificationError, get_merchant_upi_id, normalize_utr
+from .gateway import (
+    PaymentGatewayError,
+    create_razorpay_order,
+    get_razorpay_credentials,
+    is_razorpay_configured,
+    verify_razorpay_signature,
+)
 
 def confirm_booking_and_issue_ticket(booking, payment, actor=None):
     """
@@ -370,14 +377,254 @@ def razorpay_webhook_view(request):
                     payment.provider_signature = sig_header or 'webhook_hmac_verified'
                     payment.status = 'captured'
                     payment.save()
-                    if payment.booking:
-                        confirm_booking_and_issue_ticket(payment.booking, payment)
+                    _fulfill_gateway_payment(payment, payment_id or acquirer_utr, sig_header or 'webhook_hmac_verified')
 
         event_record.processing_status = 'processed'
         event_record.processed_at = timezone.now()
         event_record.save()
 
     return Response({'status': 'processed', 'event_id': event_id, 'signature_verified': True})
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticatedUser])
+def gateway_status_view(request):
+    """Return whether Razorpay gateway keys are configured and current mode."""
+    key_id, _ = get_razorpay_credentials()
+    configured = is_razorpay_configured()
+    mode = 'unconfigured'
+    if configured:
+        mode = 'live' if key_id.startswith('rzp_live_') else 'test'
+    return Response({
+        'razorpay_configured': configured,
+        'mode': mode,
+        'key_id': key_id if configured else '',
+        'merchant_upi': get_merchant_upi_id(),
+    })
+
+
+def _fulfill_gateway_payment(payment, razorpay_payment_id, razorpay_signature, actor=None):
+    """Idempotently fulfill a captured Razorpay gateway payment across all supported purposes."""
+    from apps.accounts.models import User as _User, WalletTransaction as _WalletTx
+
+    if payment.purpose == 'bus_booking' and payment.booking:
+        ticket = confirm_booking_and_issue_ticket(payment.booking, payment, actor=actor)
+        recipient_email = payment.booking.customer.email or 'customer@raftaar.travel'
+        return {
+            'purpose': 'bus_booking',
+            'booking_reference': payment.booking.booking_reference,
+            'ticket_number': ticket.ticket_number,
+            'qr_token': ticket.qr_token,
+            'qr_image_url': ticket.qr_image_url,
+            'pdf_file_path': ticket.pdf_file_path,
+            'booking_status': payment.booking.status,
+            'email_sent': True,
+            'sent_to_email': recipient_email,
+            'email_notice': f"Your ticket ({ticket.ticket_number}) has been sent to {recipient_email}",
+        }
+
+    if payment.purpose == 'rail_booking' and payment.rail_booking:
+        rb = payment.rail_booking
+        if rb.status == 'cancelled':
+            raise PaymentGatewayError('Cannot capture payment for a cancelled rail booking.')
+        return {
+            'purpose': 'rail_booking',
+            'pnr_number': rb.pnr_number,
+            'booking_status': rb.status,
+        }
+
+    if payment.purpose == 'ride' and payment.ride:
+        ride = payment.ride
+        if ride.payment_status != 'paid':
+            ride.payment_status = 'paid'
+            ride.save(update_fields=['payment_status'])
+        return {
+            'purpose': 'ride',
+            'ride_reference': ride.ride_reference,
+            'payment_status': ride.payment_status,
+        }
+
+    if payment.purpose == 'wallet_topup' and payment.user_id:
+        user_obj = _User.objects.select_for_update().get(id=payment.user_id)
+        if not _WalletTx.objects.filter(reference=razorpay_payment_id, user=user_obj).exists():
+            user_obj.wallet_balance = (user_obj.wallet_balance + payment.amount).quantize(Decimal('0.01'))
+            user_obj.save(update_fields=['wallet_balance'])
+            _WalletTx.objects.create(
+                user=user_obj,
+                tx_type='credit',
+                amount=payment.amount,
+                description='Razorpay Gateway Wallet Top-up',
+                reference=razorpay_payment_id,
+                payment_app='Razorpay',
+                utr_number=razorpay_payment_id,
+                receiver_upi=get_merchant_upi_id(),
+                status='completed',
+                balance_after=user_obj.wallet_balance,
+            )
+            log_audit(
+                actor=actor or user_obj,
+                action='WALLET_TOPUP_RAZORPAY',
+                resource_type='User',
+                resource_id=str(user_obj.id),
+                details={'amount': str(payment.amount), 'payment_id': razorpay_payment_id},
+            )
+        return {
+            'purpose': 'wallet_topup',
+            'wallet_balance': str(user_obj.wallet_balance),
+        }
+
+    return {'purpose': payment.purpose}
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticatedUser])
+def create_gateway_order_view(request):
+    """
+    Create an authoritative Razorpay Order for bus_booking, rail_booking, ride, or wallet_topup.
+    For bookings/rides, the amount is always read from the server database record.
+    """
+    data = request.data
+    purpose = (data.get('purpose') or 'bus_booking').strip()
+    reference = (data.get('reference') or '').strip()
+
+    booking = None
+    rail_booking = None
+    ride = None
+
+    if purpose == 'bus_booking':
+        booking = Booking.objects.filter(booking_reference=reference, customer=request.user).first()
+        if not booking:
+            return Response({'error': 'Bus booking not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if booking.status == 'confirmed':
+            return Response({'error': 'This booking is already confirmed.'}, status=status.HTTP_400_BAD_REQUEST)
+        amount_inr = booking.total_amount
+        receipt = booking.booking_reference
+    elif purpose == 'rail_booking':
+        from apps.rail.models import RailBooking
+        rail_booking = RailBooking.objects.filter(pnr_number=reference, customer=request.user).first()
+        if not rail_booking:
+            return Response({'error': 'Rail booking not found.'}, status=status.HTTP_404_NOT_FOUND)
+        amount_inr = rail_booking.total_amount
+        receipt = rail_booking.pnr_number
+    elif purpose == 'ride':
+        from apps.rides.models import Ride
+        ride = Ride.objects.filter(ride_reference=reference, customer=request.user).first()
+        if not ride:
+            return Response({'error': 'Ride not found.'}, status=status.HTTP_404_NOT_FOUND)
+        amount_inr = ride.final_fare or ride.quoted_fare
+        receipt = ride.ride_reference
+    elif purpose == 'wallet_topup':
+        try:
+            amount_inr = Decimal(str(data.get('amount') or '0')).quantize(Decimal('0.01'))
+        except Exception:
+            return Response({'error': 'Invalid top-up amount.'}, status=status.HTTP_400_BAD_REQUEST)
+        if amount_inr < Decimal('10.00') or amount_inr > Decimal('50000.00'):
+            return Response(
+                {'error': 'Wallet top-up must be between ₹10.00 and ₹50,000.00.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        receipt = f"WLT-{request.user.id}-{uuid.uuid4().hex[:8].upper()}"
+    else:
+        return Response({'error': f"Unsupported payment purpose '{purpose}'."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        order = create_razorpay_order(
+            amount_inr=amount_inr,
+            receipt=receipt,
+            notes={'purpose': purpose, 'reference': receipt, 'user_id': str(request.user.id)},
+        )
+    except PaymentGatewayError as exc:
+        return Response({'error': str(exc), 'code': 'gateway_unavailable'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    Payment.objects.create(
+        user=request.user,
+        purpose=purpose,
+        booking=booking,
+        rail_booking=rail_booking,
+        ride=ride,
+        provider='razorpay',
+        provider_order_id=order['order_id'],
+        amount=amount_inr,
+        currency='INR',
+        status='pending',
+    )
+
+    return Response({
+        **order,
+        'purpose': purpose,
+        'reference': receipt,
+        'amount_inr': str(amount_inr),
+        'name': 'Raftaar Travel',
+        'description': f"Raftaar Travel ({purpose.replace('_', ' ').title()})",
+        'prefill': {
+            'name': request.user.get_full_name() or request.user.username,
+            'email': request.user.email or '',
+            'contact': request.user.phone or '',
+        },
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticatedUser])
+def verify_gateway_payment_view(request):
+    """
+    Verify Razorpay Checkout HMAC-SHA256 signature and atomically fulfill the order.
+    """
+    data = request.data
+    order_id = (data.get('razorpay_order_id') or data.get('provider_order_id') or '').strip()
+    payment_id = (data.get('razorpay_payment_id') or data.get('provider_payment_id') or '').strip()
+    signature = (data.get('razorpay_signature') or data.get('provider_signature') or '').strip()
+
+    if not order_id or not payment_id or not signature:
+        return Response(
+            {'error': 'razorpay_order_id, razorpay_payment_id, and razorpay_signature are required.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        verify_razorpay_signature(order_id=order_id, payment_id=payment_id, signature=signature)
+    except PaymentGatewayError as exc:
+        return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    with transaction.atomic():
+        payment = Payment.objects.select_for_update().select_related(
+            'booking', 'rail_booking', 'ride', 'user'
+        ).filter(provider_order_id=order_id).first()
+
+        if not payment:
+            return Response({'error': 'Payment order not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        owner_id = (
+            payment.user_id
+            or (payment.booking.customer_id if payment.booking else None)
+            or (payment.rail_booking.customer_id if payment.rail_booking else None)
+            or (payment.ride.customer_id if payment.ride else None)
+        )
+        if request.user.role not in ('admin', 'operations_agent') and owner_id != request.user.id:
+            return Response({'error': 'Access denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if payment.status == 'captured':
+            result = _fulfill_gateway_payment(payment, payment.provider_payment_id or payment_id, signature, actor=request.user)
+            return Response({'message': 'Payment already verified.', 'payment_status': 'captured', **result})
+
+        payment.provider = 'razorpay'
+        payment.provider_payment_id = payment_id
+        payment.provider_signature = signature
+        payment.status = 'captured'
+        payment.save(update_fields=['provider', 'provider_payment_id', 'provider_signature', 'status', 'updated_at'])
+
+        try:
+            result = _fulfill_gateway_payment(payment, payment_id, signature, actor=request.user)
+        except PaymentGatewayError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    return Response({
+        'message': 'Payment verified via Razorpay gateway.',
+        'payment_status': 'captured',
+        'provider_order_id': order_id,
+        'provider_payment_id': payment_id,
+        **result,
+    })
+
 
 @api_view(['GET'])
 @permission_classes([IsAdminOrOps])

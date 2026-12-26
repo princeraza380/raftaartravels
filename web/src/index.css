@@ -3,19 +3,28 @@
 @layer base {
   :root {
     --rt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --rt-navy: #102A43;
+    --rt-sky: #38BDF8;
+    --rt-orange: #FF8A3D;
+    --rt-bg: #F8FAFC;
+    --rt-card: #FFFFFF;
+    --rt-text: #172B4D;
+    --rt-border: #E2E8F0;
   }
 
+  html,
   body {
-    background-color: #f5f7fa;
-    color: #111827;
-    font-family: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #F8FAFC;
+    color: #172B4D;
+    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', 'Noto Sans Oriya', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Gujarati', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gurmukhi', 'Noto Sans Arabic', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
+    overflow-x: hidden;
   }
 
   .font-mono {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 }
 
@@ -23,23 +32,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom scrollbars aligned with Ink neutral ramp */
+/* Subtle custom scrollbars aligned with Raftaar Slate/Navy palette */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #eceff4;
+  background: #F1F5F9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
+  background: #CBD5E1;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #94A3B8;
 }
 
-/* Gentle entrance transition (avoid retaining transform after end so fixed overlays stay viewport-anchored) */
+/* Gentle entrance transition */
 @keyframes rt-rise {
   from {
     opacity: 0;
@@ -55,18 +64,180 @@
   animation: rt-rise 220ms var(--rt-ease) backwards;
 }
 
-/* High-contrast, visually clear date & time picker controls */
+/* Skeleton shimmer for loading states */
+@keyframes rt-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.rt-skeleton {
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+  background-size: 200% 100%;
+  animation: rt-shimmer 1.5s infinite linear;
+}
+
+/* High-contrast date & time picker controls */
 .rt-date-input {
-  color-scheme: dark;
-  accent-color: #2dd4bf;
+  color-scheme: light;
+  accent-color: #102A43;
 }
 .rt-date-input::-webkit-calendar-picker-indicator {
-  background-color: #0f766e;
+  background-color: #102A43;
   border-radius: 6px;
   padding: 4px;
   cursor: pointer;
-  filter: brightness(1.25) contrast(1.1);
+  filter: invert(1);
 }
 .rt-date-input::-webkit-calendar-picker-indicator:hover {
-  background-color: #14b8a6;
+  background-color: #1E3A5F;
+}
+
+/* Raftaar Splash Screen & Global Loader Animations */
+@keyframes rt-logo-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes rt-logo-gentle-spin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(0.96);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes rt-splash-logo-spin {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-18deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.04) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes rt-splash-logo-quick {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rt-splash-text {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rt-splash-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes rt-topbar-indeterminate {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+@keyframes rt-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rt-dot-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.rt-logo-orbit {
+  animation: rt-logo-orbit 1.05s linear infinite;
+}
+
+.rt-logo-gentle-spin {
+  animation: rt-logo-gentle-spin 2.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.rt-splash-logo-spin {
+  animation: rt-splash-logo-spin 0.85s var(--rt-ease) both;
+}
+
+.rt-splash-logo-quick {
+  animation: rt-splash-logo-quick 0.35s var(--rt-ease) both;
+}
+
+.rt-splash-text {
+  animation: rt-splash-text 0.55s var(--rt-ease) 0.15s both;
+}
+
+.rt-splash-bar {
+  animation: rt-splash-bar 1.15s var(--rt-ease) forwards;
+}
+
+.rt-topbar-indeterminate {
+  animation: rt-topbar-indeterminate 1.15s ease-in-out infinite;
+}
+
+.rt-fade-in {
+  animation: rt-fade-in 180ms var(--rt-ease) both;
+}
+
+.rt-dot-pulse {
+  animation: rt-dot-pulse 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-logo-orbit,
+  .rt-logo-gentle-spin,
+  .rt-splash-logo-spin,
+  .rt-splash-logo-quick,
+  .rt-splash-text,
+  .rt-splash-bar,
+  .rt-topbar-indeterminate,
+  .rt-dot-pulse {
+    animation: none !important;
+  }
 }

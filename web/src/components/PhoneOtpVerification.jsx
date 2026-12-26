@@ -185,20 +185,20 @@ export default function PhoneOtpVerification({
 
   return (
     <div
-      className={`bg-[#0b0d14] border border-white/[0.08] rounded-xl ${
+      className={`bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl ${
         compact ? 'p-3.5 space-y-3' : 'p-4 space-y-3.5'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="flex items-center gap-2 text-[13px] font-medium text-[#eef0f5]">
-            <ShieldCheck className="w-4 h-4 text-[#2dd4bf]" strokeWidth={1.5} />
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[#172B4D]">
+            <ShieldCheck className="w-4 h-4 text-[#102A43]" strokeWidth={1.75} />
             <span>{title}</span>
           </div>
-          {subtitle && <p className="text-[12px] text-[#a3a9b8] mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-[12px] text-slate-500 mt-0.5">{subtitle}</p>}
         </div>
         {(isFirebaseTestMode() || isLocalDevFallback) && (
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#2dd4bf]/10 text-[#2dd4bf] border border-[#2dd4bf]/20">
+          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-[#38BDF8]/15 text-[#102A43] border border-[#38BDF8]/30">
             {isLocalDevFallback ? 'LOCALHOST SMS' : 'DEV TEST MODE'}
           </span>
         )}
@@ -208,8 +208,8 @@ export default function PhoneOtpVerification({
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Phone
-            className="w-4 h-4 text-[#7a8296] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            strokeWidth={1.5}
+            className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.75}
           />
           <input
             type="tel"
@@ -217,7 +217,7 @@ export default function PhoneOtpVerification({
             readOnly={readOnlyPhone || isVerified}
             onChange={(e) => handleChangePhone(e.target.value)}
             placeholder="Mobile number"
-            className="w-full h-10 bg-[#1a1e28] border border-white/[0.08] rounded-lg pl-9 pr-3 text-[14px] text-[#eef0f5] placeholder-[#7a8296] focus:outline-none focus:border-[#2dd4bf] disabled:opacity-60"
+            className="w-full h-10 bg-white border border-[#E2E8F0] rounded-xl pl-9 pr-3 text-[14px] text-[#172B4D] placeholder-slate-400 focus:outline-none focus:border-[#102A43] focus:ring-2 focus:ring-[#38BDF8]/25 disabled:opacity-60"
           />
         </div>
         {!isVerified && (
@@ -225,7 +225,7 @@ export default function PhoneOtpVerification({
             type="button"
             onClick={handleSendOtp}
             disabled={sending || countdown > 0 || !phone?.trim()}
-            className="h-10 px-4 rounded-lg bg-[#1a1e28] hover:bg-[#242936] border border-white/[0.1] text-[13px] font-medium text-[#eef0f5] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="h-10 px-4 rounded-xl bg-[#102A43] hover:bg-[#163656] text-white text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {sending
               ? 'Sending...'
@@ -242,9 +242,9 @@ export default function PhoneOtpVerification({
       {otpSent && !isVerified && (
         <div className="space-y-3 pt-1">
           {isLocalDevFallback && localOtpCode && (
-            <div className="bg-[#1a1e28] border border-[#2dd4bf]/30 px-3 py-2 rounded-lg text-[12px] font-mono text-[#a3a9b8] flex items-center justify-between gap-2">
+            <div className="bg-white border border-[#38BDF8]/40 px-3 py-2 rounded-lg text-[12px] font-mono text-slate-600 flex items-center justify-between gap-2">
               <span>Localhost SMS Code:</span>
-              <span className="text-[#2dd4bf] font-semibold tracking-widest text-[14px]">{localOtpCode}</span>
+              <span className="text-[#102A43] font-bold tracking-widest text-[14px]">{localOtpCode}</span>
             </div>
           )}
           <div className="grid grid-cols-6 gap-2 max-w-[320px]">
@@ -262,7 +262,7 @@ export default function PhoneOtpVerification({
                 onChange={(e) => handleDigitChange(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
                 aria-label={`OTP digit ${idx + 1}`}
-                className="w-full h-11 text-center text-[18px] font-mono font-semibold bg-[#1a1e28] border border-white/[0.12] rounded-lg text-[#eef0f5] focus:outline-none focus:border-[#2dd4bf]"
+                className="w-full h-11 text-center text-[18px] font-mono font-semibold bg-white border border-[#E2E8F0] rounded-xl text-[#172B4D] focus:outline-none focus:border-[#102A43] focus:ring-2 focus:ring-[#38BDF8]/25"
               />
             ))}
           </div>
@@ -272,7 +272,7 @@ export default function PhoneOtpVerification({
               type="button"
               onClick={() => handleVerifyOtp()}
               disabled={verifying || digits.join('').length !== 6}
-              className="h-9 px-4 rounded-lg bg-[#2dd4bf] hover:bg-[#5eead4] text-[#0b0d14] text-[13px] font-medium cursor-pointer disabled:opacity-50"
+              className="h-9 px-4 rounded-xl bg-[#FF8A3D] hover:bg-[#f97316] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-50 transition-colors"
             >
               {verifying ? 'Verifying...' : verifyButtonLabel}
             </button>
@@ -281,9 +281,9 @@ export default function PhoneOtpVerification({
               type="button"
               onClick={handleSendOtp}
               disabled={sending || countdown > 0}
-              className="text-[12px] text-[#a3a9b8] hover:text-[#eef0f5] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="text-[12px] text-slate-600 hover:text-[#102A43] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} />
               <span>{countdown > 0 ? `Resend available in ${countdown}s` : 'Resend OTP'}</span>
             </button>
           </div>
@@ -291,9 +291,9 @@ export default function PhoneOtpVerification({
       )}
 
       {isVerified && (
-        <div className="flex items-center justify-between gap-2 bg-[#2dd4bf]/10 border border-[#2dd4bf]/30 text-[#99f6e4] px-3 py-2 rounded-lg text-[12px]">
-          <span className="flex items-center gap-2">
-            <Check className="w-4 h-4 text-[#2dd4bf]" strokeWidth={1.75} />
+        <div className="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-2 rounded-xl text-[12px]">
+          <span className="flex items-center gap-2 font-medium">
+            <Check className="w-4 h-4 text-emerald-600" strokeWidth={2} />
             <span>
               {isLocalDevFallback ? 'Mobile number verified (localhost SMS)' : 'Mobile number verified via Firebase OTP'}
             </span>
@@ -302,7 +302,7 @@ export default function PhoneOtpVerification({
             <button
               type="button"
               onClick={() => handleChangePhone(phone)}
-              className="text-[11px] underline hover:text-white cursor-pointer"
+              className="text-[11px] font-semibold underline hover:text-emerald-950 cursor-pointer"
             >
               Change
             </button>
@@ -311,15 +311,15 @@ export default function PhoneOtpVerification({
       )}
 
       {error && (
-        <div className="bg-[#e5484d]/10 border border-[#e5484d]/30 text-[#fca5a5] px-3 py-2 rounded-lg flex items-start gap-2 text-[12px]">
-          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#e5484d]" strokeWidth={1.5} />
+        <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-xl flex items-start gap-2 text-[12px]">
+          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && !isVerified && (
-        <div className="bg-[#2dd4bf]/10 border border-[#2dd4bf]/30 text-[#99f6e4] px-3 py-2 rounded-lg flex items-start gap-2 text-[12px]">
-          <Check className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#2dd4bf]" strokeWidth={1.5} />
+        <div className="bg-sky-50 border border-sky-200 text-[#102A43] px-3 py-2 rounded-xl flex items-start gap-2 text-[12px]">
+          <Check className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#38BDF8]" strokeWidth={1.75} />
           <span>{successMsg}</span>
         </div>
       )}

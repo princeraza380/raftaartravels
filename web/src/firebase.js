@@ -67,6 +67,10 @@ function getFirebaseAuthInstance() {
 function mapFirebaseError(err) {
   const code = err?.code || '';
   switch (code) {
+    case 'auth/configuration-not-found':
+      return 'Firebase Authentication is not enabled on this project. Open Firebase Console -> Authentication -> Get started, and enable Phone sign-in.';
+    case 'auth/operation-not-allowed':
+      return 'Phone sign-in is disabled in Firebase Console. Enable Phone under Authentication -> Sign-in method.';
     case 'auth/invalid-phone-number':
       return 'Invalid mobile number. Enter a valid 10-digit number or E.164 format.';
     case 'auth/too-many-requests':
@@ -118,6 +122,16 @@ export async function sendFirebasePhoneOtp(phoneNumber, containerId = 'firebase-
   } catch (err) {
     clearRecaptchaVerifier(containerId);
     throw new Error(mapFirebaseError(err));
+  }
+}
+
+export function getFirebaseCurrentUser() {
+  try {
+    if (!isFirebaseClientConfigured()) return null;
+    const auth = getFirebaseAuthInstance();
+    return auth.currentUser || null;
+  } catch {
+    return null;
   }
 }
 

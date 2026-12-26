@@ -3,15 +3,19 @@ import { ShieldAlert, ArrowLeft, LogOut } from 'lucide-react';
 import { App as CapacitorApp } from '@capacitor/app';
 import Header from './components/Header';
 import RaftarLogo from './components/RaftarLogo';
+import SplashScreen from './components/SplashScreen';
+import GlobalLoader from './components/GlobalLoader';
 import LoginPage from './components/LoginPage';
 import TravelBooking from './components/TravelBooking';
 import BusBooking from './components/BusBooking';
 import RailBooking from './components/RailBooking';
 import SharedRideTracker from './components/SharedRideTracker';
 import MyBookings from './components/MyBookings';
+import MyProfilePage from './components/MyProfilePage';
 import DriverPortal from './components/DriverPortal';
 import StaffTicketScanner from './components/StaffTicketScanner';
 import AdminDashboard from './components/AdminDashboard';
+import { I18nProvider } from './i18n/I18nContext';
 import {
   authApi,
   getAuthToken,
@@ -45,34 +49,34 @@ function ProtectedRoute({ currentUser, allowedRoles, requiredLabel, navigate, on
   if (!allowedRoles.includes(currentUser.role)) {
     const homePath = getHomePathForUser(currentUser);
     return (
-      <div className="max-w-lg mx-auto px-6 py-16">
-        <div className="bg-white rounded-2xl border border-[#111827]/[0.1] p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-xl bg-[#dc2626]/10 text-[#dc2626] flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-6 h-6" strokeWidth={1.5} />
+      <div className="max-w-lg mx-auto px-4 sm:px-6 py-16">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-8 text-center space-y-5 rt-enter">
+          <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" strokeWidth={1.75} />
           </div>
           <div className="space-y-1.5">
-            <span className="text-[12px] font-mono text-[#dc2626]">403 · Protected route</span>
-            <h2 className="text-[22px] font-medium text-[#111827]">Access restricted</h2>
-            <p className="text-[13px] text-[#4b5565] leading-relaxed">
+            <span className="text-[12px] font-mono text-red-600">403 · Protected route</span>
+            <h2 className="text-[22px] font-semibold text-[#172B4D]">Access restricted</h2>
+            <p className="text-[13px] text-slate-600 leading-relaxed">
               This route requires {requiredLabel} access. You are signed in as{' '}
-              <span className="font-medium text-[#111827]">{currentUser.role.replace('_', ' ')}</span> ({currentUser.email}).
+              <span className="font-medium text-[#172B4D]">{currentUser.role.replace('_', ' ')}</span> ({currentUser.email}).
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="button"
               onClick={() => navigate(homePath)}
-              className="flex-1 h-10 bg-[#111827] hover:bg-[#1f2937] text-white font-medium px-4 rounded-lg text-[13px] flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 h-10 bg-[#102A43] hover:bg-[#163656] text-white font-semibold px-4 rounded-xl text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
               <span>Return to dashboard</span>
             </button>
             <button
               type="button"
               onClick={onLogout}
-              className="flex-1 h-10 bg-[#eceff4] hover:bg-[#e2e8f0] text-[#111827] font-medium px-4 rounded-lg text-[13px] flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 h-10 bg-slate-100 hover:bg-slate-200 border border-[#E2E8F0] text-[#172B4D] font-semibold px-4 rounded-xl text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
-              <LogOut className="w-4 h-4" strokeWidth={1.5} />
+              <LogOut className="w-4 h-4" strokeWidth={1.75} />
               <span>Switch account</span>
             </button>
           </div>
@@ -89,10 +93,18 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(() => getStoredUser());
   const [checkingAuth, setCheckingAuth] = useState(() => Boolean(getAuthToken()));
   const [sessionNotice, setSessionNotice] = useState('');
+  const [isNavigating, setIsNavigating] = useState(false);
+  const navTimerRef = useRef(null);
 
   const navigate = useCallback((nextPath) => {
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
+      setIsNavigating(true);
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+      navTimerRef.current = setTimeout(() => {
+        setIsNavigating(false);
+        navTimerRef.current = null;
+      }, 280);
     }
     setPath(nextPath);
   }, []);
@@ -242,6 +254,9 @@ export default function App() {
 
   const handleLogout = () => {
     const prevRole = currentUser?.role;
+    if (getAuthToken()) {
+      authApi.logout().catch(() => {});
+    }
     clearAuthSession();
     setCurrentUser(null);
     if (prevRole === 'admin' || prevRole === 'operations_agent') {
@@ -256,9 +271,14 @@ export default function App() {
   const renderContent = () => {
     if (checkingAuth) {
       return (
-        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-500">
-          <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
-          <span className="text-xs font-semibold">Verifying secure session...</span>
+        <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-[#102A43]">
+          <div className="relative w-14 h-14 flex items-center justify-center">
+            <div className="absolute inset-0 rounded-full border-[3px] border-[#E2E8F0] border-t-[#102A43] border-r-[#FF8A3D] rt-logo-orbit" />
+            <div className="rt-logo-gentle-spin flex items-center justify-center">
+              <RaftarLogo size="sm" variant="light" showWordmark={false} />
+            </div>
+          </div>
+          <span className="text-[13px] font-semibold">Verifying secure session...</span>
         </div>
       );
     }
@@ -301,7 +321,12 @@ export default function App() {
           navigate={navigate}
           onLogout={handleLogout}
         >
-          <AdminDashboard currentUser={currentUser} />
+          <AdminDashboard
+            currentUser={currentUser}
+            onLogout={handleLogout}
+            navigate={navigate}
+            onUserUpdate={(u) => setCurrentUser(u)}
+          />
         </ProtectedRoute>
       );
     }
@@ -385,7 +410,9 @@ export default function App() {
       );
     }
 
-    if (path === '/bookings') {
+    if (path === '/bookings' || path.startsWith('/bookings/')) {
+      const subTab =
+        path === '/bookings/rail' ? 'rail' : path === '/bookings/buses' ? 'buses' : 'rides';
       return (
         <ProtectedRoute
           currentUser={currentUser}
@@ -394,7 +421,39 @@ export default function App() {
           navigate={navigate}
           onLogout={handleLogout}
         >
-          <MyBookings currentUser={currentUser} />
+          <MyBookings currentUser={currentUser} initialTab={subTab} />
+        </ProtectedRoute>
+      );
+    }
+
+    if (path === '/profile' || path.startsWith('/profile/')) {
+      const subSection =
+        path === '/profile/personal'
+          ? 'personal'
+          : path === '/profile/payments'
+          ? 'payments'
+          : path === '/profile/notifications'
+          ? 'notifications'
+          : path === '/profile/password'
+          ? 'password'
+          : path === '/profile/settings'
+          ? 'settings'
+          : 'overview';
+      return (
+        <ProtectedRoute
+          currentUser={currentUser}
+          allowedRoles={['customer', 'driver', 'admin', 'operations_agent']}
+          requiredLabel="Authenticated User"
+          navigate={navigate}
+          onLogout={handleLogout}
+        >
+          <MyProfilePage
+            currentUser={currentUser}
+            initialSection={subSection}
+            navigate={navigate}
+            onUserUpdate={(updated) => setCurrentUser(updated)}
+            onLogout={handleLogout}
+          />
         </ProtectedRoute>
       );
     }
@@ -419,12 +478,12 @@ export default function App() {
 
     // Unknown route fallback -> user's home dashboard
     return (
-      <div className="max-w-lg mx-auto px-6 py-16 text-center space-y-4">
-        <h2 className="text-[22px] font-medium text-[#111827]">Page not found</h2>
+      <div className="max-w-lg mx-auto px-4 sm:px-6 py-16 text-center space-y-4">
+        <h2 className="text-[22px] font-semibold text-[#172B4D]">Page not found</h2>
         <button
           type="button"
           onClick={() => navigate(getHomePathForUser(currentUser))}
-          className="h-10 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium px-5 rounded-lg text-[13px] cursor-pointer"
+          className="h-10 bg-[#102A43] hover:bg-[#163656] text-white font-semibold px-5 rounded-xl text-[13px] cursor-pointer transition-colors"
         >
           Return to dashboard
         </button>
@@ -432,34 +491,55 @@ export default function App() {
     );
   };
 
-  return (
-    <div className="min-h-screen bg-[#f5f7fa] text-[#111827] flex flex-col justify-between">
-      <div>
-        <Header
-          activePath={path}
-          navigate={navigate}
-          currentUser={currentUser}
-          onLogout={handleLogout}
-        />
+  const isAdminConsoleView =
+    currentUser &&
+    (currentUser.role === 'admin' || currentUser.role === 'operations_agent') &&
+    path === '/admin';
 
-        <main>{renderContent()}</main>
-      </div>
-
-      <footer className="bg-[#0b0d14] border-t border-white/[0.08] py-6 text-[#7a8296] text-[12px]">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <RaftarLogo size="sm" />
-            <span>·</span>
-            <span>Intercity tickets and local rides</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 font-mono text-[11px]">
-            <span>Django + DRF</span>
-            <span>React 19</span>
-            <span>Role-protected API</span>
-          </div>
+  if (isAdminConsoleView) {
+    return (
+      <I18nProvider currentUser={currentUser} onUserUpdate={(u) => setCurrentUser(u)}>
+        <SplashScreen ready={!checkingAuth} />
+        <GlobalLoader isNavigating={isNavigating} />
+        <div key={path} className="rt-enter">
+          {renderContent()}
         </div>
-      </footer>
-    </div>
+      </I18nProvider>
+    );
+  }
+
+  return (
+    <I18nProvider currentUser={currentUser} onUserUpdate={(u) => setCurrentUser(u)}>
+      <SplashScreen ready={!checkingAuth} />
+      <GlobalLoader isNavigating={isNavigating} />
+      <div className="min-h-screen bg-[#F8FAFC] text-[#172B4D] flex flex-col justify-between overflow-x-clip">
+        <div>
+          <Header
+            activePath={path}
+            navigate={navigate}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+          />
+
+          <main key={path} className="rt-enter">{renderContent()}</main>
+        </div>
+
+        <footer className="bg-[#102A43] border-t border-white/10 py-6 text-slate-300 text-[12px]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <RaftarLogo size="sm" variant="dark" />
+              <span className="text-slate-400">·</span>
+              <span>Intercity tickets and local rides</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-slate-300">
+              <span>Trains &amp; PNR</span>
+              <span>Bus Network</span>
+              <span>City Rides</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </I18nProvider>
   );
 }

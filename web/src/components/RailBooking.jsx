@@ -94,6 +94,8 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
   // Schedule Modal & NTES Tab
   const [scheduleTrain, setScheduleTrain] = useState(null);
+  const [scheduleScope, setScheduleScope] = useState('journey'); // 'journey' | 'full'
+  const [scheduleLoading, setScheduleLoading] = useState(false);
   const [scheduleSearchQuery, setScheduleSearchQuery] = useState('12952 — Mumbai Central Tejas Rajdhani Express');
   const [liveStatusData, setLiveStatusData] = useState(null);
   const [liveLoading, setLiveLoading] = useState(false);
@@ -267,12 +269,19 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
     }
   };
 
-  const openScheduleModal = async (trainNumber) => {
+  const openScheduleModal = async (trainNumber, seg = null) => {
+    setScheduleLoading(true);
+    setScheduleScope(seg?.from_code && seg?.to_code ? 'journey' : 'full');
     try {
-      const full = await railApi.getSchedule(trainNumber);
+      const full = await railApi.getSchedule(trainNumber, {
+        from: seg?.from_code || '',
+        to: seg?.to_code || '',
+      });
       setScheduleTrain(full);
     } catch (err) {
       setErrorMsg(err.message || 'Failed to fetch full schedule');
+    } finally {
+      setScheduleLoading(false);
     }
   };
 
@@ -423,49 +432,59 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 rt-enter">
-      {/* IRCTC Rail Command Header */}
-      <div className="bg-[#0b0d14] rounded-2xl p-5 sm:p-8 text-[#eef0f5] border border-white/[0.08] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono text-[#2dd4bf]">
-              <span>RAFTAAR RAIL CONNECT</span>
-              <span>·</span>
-              <span>{totalStationsCount.toLocaleString()} STATIONS (ALL-INDIA)</span>
-              <span>·</span>
-              <span>{totalTrainsCount.toLocaleString()} TRAINS</span>
-              <span>·</span>
-              {currentUser?.irctc_verified ? (
-                <span className="bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-2 py-0.5 rounded inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  IRCTC ID Verified: {currentUser.irctc_user_id}
+      {/* Photo Hero + IRCTC Rail Command Header */}
+      <div className="relative overflow-hidden rounded-2xl bg-[#102A43] text-[#eef0f5] border border-[#E2E8F0] shadow-sm">
+        <div
+          className="relative px-5 sm:px-8 pt-7 pb-6 bg-cover bg-center"
+          style={{
+            backgroundImage:
+              "linear-gradient(95deg, rgba(16,42,67,0.94) 0%, rgba(16,42,67,0.78) 55%, rgba(16,42,67,0.42) 100%), url('/images/hero-train.jpg')",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono text-[#38BDF8]">
+                <span>RAFTAAR RAIL CONNECT</span>
+                <span>·</span>
+                <span>{totalStationsCount.toLocaleString()} STATIONS</span>
+                <span>·</span>
+                <span>{totalTrainsCount.toLocaleString()} TRAINS</span>
+                <span>·</span>
+                {currentUser?.irctc_verified ? (
+                  <span className="bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-2 py-0.5 rounded inline-flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    IRCTC ID Verified: {currentUser.irctc_user_id}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowIrctcVerifyModal(true)}
+                    className="bg-[#FF8A3D]/20 hover:bg-[#FF8A3D]/30 border border-[#FF8A3D]/60 text-amber-100 px-2.5 py-0.5 rounded inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#FF8A3D]" />
+                    Verify IRCTC ID Before Booking
+                  </button>
+                )}
+              </div>
+              <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-white leading-tight">
+                Book Train Tickets in Seconds
+              </h1>
+              <p className="text-[13px] sm:text-[14px] text-slate-200">
+                Travel further, stress less — General/Tatkal quotas, PNR, Live NTES Train &amp; Station status, Coach Charts, E-Catering &amp; Rail Madad.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-slate-200">
+                <span className="inline-flex items-center gap-1 bg-[#102A43]/80 border border-white/15 px-2.5 py-1 rounded-md">
+                  <Clock className="w-3 h-3 text-[#38BDF8]" />
+                  Tatkal Window: AC 10:00 AM IST · Non-AC 11:00 AM IST (Current IST:{' '}
+                  {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
                 </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowIrctcVerifyModal(true)}
-                  className="bg-amber-950/60 hover:bg-amber-900/70 border border-amber-400/50 text-amber-200 px-2.5 py-0.5 rounded inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Verify IRCTC ID Before Booking
-                </button>
-              )}
-            </div>
-            <h1 className="text-[24px] sm:text-[28px] font-medium tracking-tight">
-              Indian Railways Complete Reservation &amp; Services
-            </h1>
-            <p className="text-[13px] sm:text-[14px] text-[#a3a9b8]">
-              Search every Indian Railways junction &amp; halt, book General/Tatkal/Current/SS/FT quotas, check PNR, Live NTES Train &amp; Station status, Vacant Berth Charts, E-Catering, Retiring Rooms &amp; Rail Madad
-            </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-[#9ca3af]">
-              <span className="inline-flex items-center gap-1 bg-[#11141c] border border-white/[0.08] px-2.5 py-1 rounded-md">
-                <Clock className="w-3 h-3 text-[#2dd4bf]" />
-                Tatkal Window: AC 10:00 AM IST · Non-AC 11:00 AM IST (Current IST:{' '}
-                {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
-              </span>
+              </div>
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-wrap bg-[#11141c] p-1 rounded-xl border border-white/[0.08] text-[12px] font-medium gap-1">
+        <div className="p-5 sm:p-6 bg-[#102A43] space-y-5">
+          <div className="flex flex-wrap bg-[#0D2236] p-1 rounded-xl border border-white/10 text-[12px] font-medium gap-1">
             {[
               { id: 'search', label: 'Book Ticket' },
               { id: 'pnr', label: 'PNR & Actions', onClick: () => checkPnrStatus() },
@@ -487,7 +506,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 }}
                 className={`px-3 h-8 rounded-lg cursor-pointer transition-colors ${
                   subTab === t.id
-                    ? 'bg-[#1a1e28] text-[#eef0f5] border border-[#2dd4bf]/40'
+                    ? 'bg-[#163656] text-[#eef0f5] border border-[#38BDF8]/40'
                     : 'text-[#7a8296] hover:text-[#eef0f5]'
                 }`}
               >
@@ -520,7 +539,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 <button
                   type="button"
                   onClick={handleSwapStations}
-                  className="absolute right-0 top-0 text-[12px] font-medium text-[#2dd4bf] hover:text-[#5eead4] flex items-center gap-1 cursor-pointer z-10"
+                  className="absolute right-0 top-0 text-[12px] font-medium text-[#38BDF8] hover:text-[#5eead4] flex items-center gap-1 cursor-pointer z-10"
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>Swap</span>
@@ -563,7 +582,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                     setTravelDate(e.target.value);
                     searchTrains({ date: e.target.value });
                   }}
-                  className="rt-date-input w-full h-10 bg-[#0f1f24] border border-[#2dd4bf]/55 hover:border-[#2dd4bf] text-[#f0fdfa] font-medium rounded-lg px-3 text-[14px] focus:outline-none focus:border-[#2dd4bf] focus:ring-2 focus:ring-[#2dd4bf]/25 tabular-nums cursor-pointer"
+                  className="rt-date-input w-full h-10 bg-[#0f1f24] border border-[#38BDF8]/55 hover:border-[#38BDF8] text-[#F0F9FF] font-medium rounded-lg px-3 text-[14px] focus:outline-none focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/25 tabular-nums cursor-pointer"
                 />
               </div>
 
@@ -575,7 +594,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                     setQuota(e.target.value);
                     searchTrains({ quota: e.target.value });
                   }}
-                  className="w-full h-10 bg-[#1a1e28] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3 text-[13px]"
+                  className="w-full h-10 bg-[#163656] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3 text-[13px]"
                 >
                   {QUOTAS.map((q) => (
                     <option key={q.code} value={q.code}>
@@ -589,10 +608,10 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 <button
                   type="button"
                   onClick={() => searchTrains()}
-                  className="w-full h-10 bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium px-4 rounded-lg text-[14px] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-10 bg-[#FF8A3D] hover:bg-[#f97316] text-white font-semibold px-4 rounded-xl text-[14px] flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs"
                 >
-                  <Search className="w-4 h-4" strokeWidth={1.5} />
-                  <span>Find trains</span>
+                  <Search className="w-4 h-4" strokeWidth={2} />
+                  <span>Search Trains →</span>
                 </button>
               </div>
             </div>
@@ -641,7 +660,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                       setToStation(r.t);
                       searchTrains({ from: r.f, to: r.t });
                     }}
-                    className="px-2 py-1 rounded bg-[#11141c] hover:bg-[#1a1e28] text-[#a3a9b8] border border-white/[0.08] cursor-pointer"
+                    className="px-2 py-1 rounded bg-[#11141c] hover:bg-[#163656] text-[#a3a9b8] border border-white/[0.08] cursor-pointer"
                   >
                     {r.label}
                   </button>
@@ -664,14 +683,14 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   value={pnrInput}
                   onChange={(e) => setPnrInput(e.target.value)}
                   placeholder="4829103847"
-                  className="w-full h-10 bg-[#1a1e28] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3.5 text-[14px] font-mono tabular-nums"
+                  className="w-full h-10 bg-[#163656] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3.5 text-[14px] font-mono tabular-nums"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => checkPnrStatus()}
                 disabled={pnrLoading}
-                className="h-10 bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium px-5 rounded-lg text-[14px] cursor-pointer"
+                className="h-10 bg-[#eef0f5] hover:bg-white text-[#102A43] font-medium px-5 rounded-lg text-[14px] cursor-pointer"
               >
                 {pnrLoading ? 'Fetching...' : 'Get PNR status'}
               </button>
@@ -687,7 +706,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                       setPnrInput(bk.pnr_number);
                       checkPnrStatus(bk.pnr_number);
                     }}
-                    className="px-2.5 py-1 rounded-md bg-[#11141c] hover:bg-[#1a1e28] border border-white/[0.08] font-mono text-[#a3a9b8] hover:text-[#2dd4bf] cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[#11141c] hover:bg-[#163656] border border-white/[0.08] font-mono text-[#a3a9b8] hover:text-[#38BDF8] cursor-pointer"
                   >
                     {bk.pnr_number} ({bk.train.train_number})
                   </button>
@@ -716,7 +735,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
             <button
               type="button"
               onClick={() => loadLiveStatus(scheduleSearchQuery)}
-              className="h-10 bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium px-5 rounded-lg text-[14px] cursor-pointer"
+              className="h-10 bg-[#eef0f5] hover:bg-white text-[#102A43] font-medium px-5 rounded-lg text-[14px] cursor-pointer"
             >
               Check Live Status
             </button>
@@ -751,7 +770,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   setChartClassCode(e.target.value);
                   loadCoachChart(chartTrainNum, e.target.value, '');
                 }}
-                className="w-full h-10 bg-[#1a1e28] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3 text-[13px]"
+                className="w-full h-10 bg-[#163656] border border-white/[0.08] text-[#eef0f5] rounded-lg px-3 text-[13px]"
               >
                 {['1A', 'EC', '2A', '3A', '3E', 'CC', 'FC', 'SL', '2S'].map((cc) => (
                   <option key={cc} value={cc}>
@@ -763,7 +782,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
             <button
               type="button"
               onClick={() => loadCoachChart(chartTrainNum || chartTrainQuery, chartClassCode, '')}
-              className="h-10 bg-[#eef0f5] hover:bg-white text-[#0b0d14] font-medium px-5 rounded-lg text-[14px] cursor-pointer"
+              className="h-10 bg-[#eef0f5] hover:bg-white text-[#102A43] font-medium px-5 rounded-lg text-[14px] cursor-pointer"
             >
               View Berth Map
             </button>
@@ -842,7 +861,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
       {/* TAB 1: SEARCH RESULTS WITH IRCTC FILTERS & 6-DAY AVAILABILITY */}
       {subTab === 'search' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl p-4 border border-[#111827]/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-xl p-4 border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <Filter className="w-4 h-4 text-[#6b7487] mr-1" strokeWidth={1.5} />
               {ALL_CLASSES.map((c) => (
@@ -852,8 +871,8 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   onClick={() => setClassFilter(c)}
                   className={`px-2.5 h-7 rounded-md text-[12px] font-mono cursor-pointer border ${
                     classFilter === c
-                      ? 'bg-[#0b0d14] text-[#eef0f5] border-[#0b0d14]'
-                      : 'bg-[#f5f7fa] text-[#4b5565] border-[#111827]/[0.08] hover:text-[#111827]'
+                      ? 'bg-[#102A43] text-[#eef0f5] border-[#102A43]'
+                      : 'bg-[#F8FAFC] text-[#4b5565] border-[#E2E8F0] hover:text-[#172B4D]'
                   }`}
                 >
                   {c}
@@ -870,7 +889,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-8 bg-[#f5f7fa] border border-[#111827]/10 rounded-lg px-2.5 text-[#111827]"
+                className="h-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#172B4D]"
               >
                 <option value="ALL">All Train Types</option>
                 <option value="Vande Bharat">Vande Bharat</option>
@@ -888,7 +907,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
               <select
                 value={depWindow}
                 onChange={(e) => setDepWindow(e.target.value)}
-                className="h-8 bg-[#f5f7fa] border border-[#111827]/10 rounded-lg px-2.5 text-[#111827]"
+                className="h-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#172B4D]"
               >
                 <option value="ALL">Any Departure</option>
                 <option value="night">00:00 – 06:00</option>
@@ -900,7 +919,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="h-8 bg-[#f5f7fa] border border-[#111827]/10 rounded-lg px-2.5 text-[#111827]"
+                className="h-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2.5 text-[#172B4D]"
               >
                 <option value="departure">Sort: Departure</option>
                 <option value="duration">Sort: Fastest Duration</option>
@@ -916,21 +935,21 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
           </div>
 
           {loading ? (
-            <div className="bg-white p-12 text-center rounded-xl border border-[#111827]/[0.08] text-[13px] text-[#6b7487]">
+            <div className="bg-white p-12 text-center rounded-xl border border-[#E2E8F0] text-[13px] text-[#6b7487]">
               Querying all {totalTrainsCount.toLocaleString()} Indian Railways trains...
             </div>
           ) : filteredTrains.length === 0 ? (
-            <div className="bg-white p-8 text-center rounded-xl border border-[#111827]/[0.08] space-y-4">
+            <div className="bg-white p-8 text-center rounded-xl border border-[#E2E8F0] space-y-4">
               <p className="text-[14px] text-[#4b5565]">
                 No direct trains found for this station pair / filter combination.
               </p>
               {connectingOptions.length > 0 && (
-                <div className="max-w-xl mx-auto text-left bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-2">
-                  <div className="text-[12px] font-medium text-[#0f766e]">
+                <div className="max-w-xl mx-auto text-left bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-2">
+                  <div className="text-[12px] font-medium text-[#102A43]">
                     Connecting Train Options via Major Railway Junctions:
                   </div>
                   {connectingOptions.map((c, idx) => (
-                    <div key={idx} className="text-[12px] font-mono text-[#111827]">
+                    <div key={idx} className="text-[12px] font-mono text-[#172B4D]">
                       Via <strong>{c.via_code}</strong>: {c.leg1.train_number} {c.leg1.name} → {c.leg2.train_number} {c.leg2.name}
                     </div>
                   ))}
@@ -946,7 +965,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   setDepWindow('ALL');
                   searchTrains({ from: '', to: '' });
                 }}
-                className="text-[13px] text-[#0f766e] font-medium hover:underline cursor-pointer"
+                className="text-[13px] text-[#102A43] font-medium hover:underline cursor-pointer"
               >
                 Reset filters &amp; browse featured trains
               </button>
@@ -957,15 +976,15 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
               const expandedCls = expandedClassMap[train.train_number];
 
               return (
-                <div key={train.id} className="bg-white rounded-xl p-5 sm:p-6 border border-[#111827]/[0.08] space-y-4">
+                <div key={train.id} className="bg-white rounded-xl p-5 sm:p-6 border border-[#E2E8F0] space-y-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[13px] bg-[#eceff4] text-[#111827] px-2 py-0.5 rounded font-medium">
+                        <span className="font-mono text-[13px] bg-[#eceff4] text-[#172B4D] px-2 py-0.5 rounded font-medium">
                           {train.train_number}
                         </span>
-                        <span className="text-[17px] font-medium text-[#111827]">{train.name}</span>
-                        <span className="text-[12px] text-[#0f766e] font-medium">{train.train_type}</span>
+                        <span className="text-[17px] font-medium text-[#172B4D]">{train.name}</span>
+                        <span className="text-[12px] text-[#102A43] font-medium">{train.train_type}</span>
                         {train.zone && <span className="text-[11px] font-mono text-[#6b7487]">({train.zone})</span>}
                         {train.live_status && train.live_status.type && train.live_status.type !== 'not-running' && (
                           <span
@@ -992,8 +1011,8 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                               key={idx}
                               className={`w-5 h-5 rounded text-[11px] font-mono flex items-center justify-center ${
                                 active
-                                  ? 'bg-[#f0fdfa] text-[#0f766e] font-semibold border border-[#0f766e]/30'
-                                  : 'bg-[#f5f7fa] text-[#9ca3af]'
+                                  ? 'bg-[#F0F9FF] text-[#102A43] font-semibold border border-[#102A43]/30'
+                                  : 'bg-[#F8FAFC] text-[#9ca3af]'
                               }`}
                             >
                               {wd.short}
@@ -1006,10 +1025,11 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => openScheduleModal(train.train_number)}
-                        className="h-8 px-3 rounded-lg bg-[#f5f7fa] hover:bg-[#eceff4] border border-[#111827]/[0.08] text-[12px] font-medium text-[#111827] cursor-pointer"
+                        disabled={scheduleLoading}
+                        onClick={() => openScheduleModal(train.train_number, seg)}
+                        className="h-8 px-3 rounded-lg bg-[#F8FAFC] hover:bg-[#eceff4] border border-[#E2E8F0] text-[12px] font-medium text-[#172B4D] cursor-pointer disabled:opacity-50"
                       >
-                        Full Schedule
+                        {scheduleLoading ? 'Loading...' : 'Full Schedule'}
                       </button>
                       <button
                         type="button"
@@ -1020,7 +1040,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                           setSubTab('chart');
                           loadCoachChart(train.train_number, train.classes[0]?.class_code || '', '');
                         }}
-                        className="h-8 px-3 rounded-lg bg-[#f5f7fa] hover:bg-[#eceff4] border border-[#111827]/[0.08] text-[12px] font-medium text-[#111827] cursor-pointer"
+                        className="h-8 px-3 rounded-lg bg-[#F8FAFC] hover:bg-[#eceff4] border border-[#E2E8F0] text-[12px] font-medium text-[#172B4D] cursor-pointer"
                       >
                         Coach Chart
                       </button>
@@ -1028,9 +1048,9 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   </div>
 
                   {/* Segment Departure -> Arrival */}
-                  <div className="bg-[#f5f7fa] rounded-lg p-3.5 grid grid-cols-3 gap-2 items-center border border-[#111827]/[0.06]">
+                  <div className="bg-[#F8FAFC] rounded-lg p-3.5 grid grid-cols-3 gap-2 items-center border border-[#172B4D]/[0.06]">
                     <div>
-                      <div className="text-[16px] font-mono font-medium text-[#111827] tabular-nums">
+                      <div className="text-[16px] font-mono font-medium text-[#172B4D] tabular-nums">
                         {seg.departure_time || train.departure_time}
                       </div>
                       <div className="text-[13px] text-[#4b5565]">
@@ -1042,16 +1062,16 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                         {seg.duration_hours || train.duration_hours}h · {seg.distance_km || train.distance_km} km
                       </span>
                       <div className="w-full flex items-center my-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0f766e]"></span>
-                        <span className="flex-1 h-px bg-[#111827]/15"></span>
-                        <span className="w-1.5 h-1.5 rounded-full border border-[#0f766e] bg-white"></span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#102A43]"></span>
+                        <span className="flex-1 h-px bg-[#172B4D]/15"></span>
+                        <span className="w-1.5 h-1.5 rounded-full border border-[#102A43] bg-white"></span>
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-[16px] font-mono font-medium text-[#111827] tabular-nums">
+                      <div className="text-[16px] font-mono font-medium text-[#172B4D] tabular-nums">
                         {seg.arrival_time || train.arrival_time}
                         {seg.day_diff > 0 && (
-                          <span className="ml-1 text-[11px] font-normal text-[#0f766e]">+{seg.day_diff}d</span>
+                          <span className="ml-1 text-[11px] font-normal text-[#102A43]">+{seg.day_diff}d</span>
                         )}
                       </div>
                       <div className="text-[13px] text-[#4b5565]">
@@ -1084,15 +1104,15 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                           }
                           className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer space-y-1.5 ${
                             isExpanded
-                              ? 'border-[#0f766e] bg-[#f0fdfa]'
-                              : 'border-[#111827]/[0.1] hover:border-[#0f766e] hover:bg-[#f0fdfa]/40'
+                              ? 'border-[#102A43] bg-[#F0F9FF]'
+                              : 'border-[#E2E8F0] hover:border-[#102A43] hover:bg-[#F0F9FF]/40'
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-mono font-medium text-[14px] text-[#111827]">
+                            <span className="font-mono font-medium text-[14px] text-[#172B4D]">
                               {cls.class_code}
                             </span>
-                            <span className="font-mono text-[14px] font-medium text-[#111827] tabular-nums">
+                            <span className="font-mono text-[14px] font-medium text-[#172B4D] tabular-nums">
                               ₹{displayFare.toFixed(0)}
                             </span>
                           </div>
@@ -1117,9 +1137,9 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
                   {/* Expanded 6-Day IRCTC Availability Strip + Fare Breakup */}
                   {expandedCls && (
-                    <div className="bg-[#f5f7fa] rounded-xl p-4 border border-[#111827]/[0.08] space-y-3">
+                    <div className="bg-[#F8FAFC] rounded-xl p-4 border border-[#E2E8F0] space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                        <span className="font-medium text-[#111827]">
+                        <span className="font-medium text-[#172B4D]">
                           {expandedCls.class_name} ({expandedCls.class_code}) · 6-Day Availability ({quota})
                         </span>
                         {expandedCls.fare_breakup && (
@@ -1133,7 +1153,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                         {(expandedCls.days_availability || []).map((d) => (
                           <div
                             key={d.date}
-                            className="bg-white rounded-lg p-2.5 border border-[#111827]/[0.08] flex flex-col justify-between space-y-2"
+                            className="bg-white rounded-lg p-2.5 border border-[#E2E8F0] flex flex-col justify-between space-y-2"
                           >
                             <div>
                               <div className="text-[11px] font-mono text-[#6b7487]">{d.label}</div>
@@ -1172,7 +1192,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                                 }
                                 setBookingContext(ctx);
                               }}
-                              className="w-full h-7 rounded bg-[#0f766e] hover:bg-[#115e59] text-white text-[11px] font-medium cursor-pointer disabled:opacity-40"
+                              className="w-full h-7 rounded bg-[#102A43] hover:bg-[#163656] text-white text-[11px] font-medium cursor-pointer disabled:opacity-40"
                             >
                               Book Now
                             </button>
@@ -1190,23 +1210,23 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
       {/* TAB 2: PNR STATUS + BOARDING CHANGE + PARTIAL CANCEL + FILE TDR + VIKALP */}
       {subTab === 'pnr' && pnrResult && (
-        <div className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#111827]/[0.08]">
+        <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
             <div>
               <span className="text-[12px] text-[#6b7487] block">PNR number</span>
-              <div className="font-mono text-[22px] font-medium text-[#111827]">{pnrResult.pnr_number}</div>
+              <div className="font-mono text-[22px] font-medium text-[#172B4D]">{pnrResult.pnr_number}</div>
             </div>
             <div className="flex items-center gap-3">
               <div className="text-right">
                 <span className="text-[12px] text-[#6b7487] block">Chart &amp; status</span>
-                <div className="text-[14px] font-medium text-[#0f766e]">
+                <div className="text-[14px] font-medium text-[#102A43]">
                   {pnrResult.chart_prepared ? 'Chart prepared' : 'Chart not prepared'} · {pnrResult.status_display}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="h-9 px-3 rounded-lg bg-[#f5f7fa] hover:bg-[#eceff4] border border-[#111827]/10 text-[12px] font-medium text-[#111827] flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3 rounded-lg bg-[#F8FAFC] hover:bg-[#eceff4] border border-[#E2E8F0] text-[12px] font-medium text-[#172B4D] flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
                 Print ERS
@@ -1214,29 +1234,29 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-[13px] bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.06]">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-[13px] bg-[#F8FAFC] p-4 rounded-xl border border-[#172B4D]/[0.06]">
             <div>
               <span className="text-[#6b7487] block text-[12px]">Train</span>
-              <span className="font-medium text-[#111827]">
+              <span className="font-medium text-[#172B4D]">
                 {pnrResult.train.train_number} {pnrResult.train.name}
               </span>
             </div>
             <div>
               <span className="text-[#6b7487] block text-[12px]">Journey</span>
-              <span className="font-mono text-[#111827]">
+              <span className="font-mono text-[#172B4D]">
                 {pnrResult.from_station_code || pnrResult.train.origin_station.code} →{' '}
                 {pnrResult.to_station_code || pnrResult.train.destination_station.code}
               </span>
             </div>
             <div>
               <span className="text-[#6b7487] block text-[12px]">Date &amp; Boarding</span>
-              <span className="font-mono text-[#111827]">
+              <span className="font-mono text-[#172B4D]">
                 {pnrResult.travel_date} · {pnrResult.boarding_station_code}
               </span>
             </div>
             <div>
               <span className="text-[#6b7487] block text-[12px]">Class &amp; Quota</span>
-              <span className="font-mono text-[#111827]">
+              <span className="font-mono text-[#172B4D]">
                 {pnrResult.class_code} · {pnrResult.quota_display}
               </span>
             </div>
@@ -1244,7 +1264,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#f5f7fa] text-[#6b7487] text-[12px] border-b border-[#111827]/[0.08]">
+              <thead className="bg-[#F8FAFC] text-[#6b7487] text-[12px] border-b border-[#E2E8F0]">
                 <tr>
                   <th className="px-3 py-2.5 font-medium">Select</th>
                   <th className="px-3 py-2.5 font-medium">Passenger</th>
@@ -1254,7 +1274,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   <th className="px-3 py-2.5 font-medium">Meal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#111827]/[0.06]">
+              <tbody className="divide-y divide-[#172B4D]/[0.06]">
                 {pnrResult.passengers.map((p) => {
                   const isCancelled = p.current_status === 'CAN';
                   return (
@@ -1273,7 +1293,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                           }}
                         />
                       </td>
-                      <td className="px-3 py-3 font-medium text-[#111827]">
+                      <td className="px-3 py-3 font-medium text-[#172B4D]">
                         {p.name} ({p.age}/{p.gender[0].toUpperCase()})
                       </td>
                       <td className="px-3 py-3 font-mono text-[#4b5565]">{p.booking_status || 'CNF'}</td>
@@ -1284,7 +1304,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                       >
                         {p.current_status}
                       </td>
-                      <td className="px-3 py-3 font-mono text-[#111827]">
+                      <td className="px-3 py-3 font-mono text-[#172B4D]">
                         {p.coach}/{p.berth_number} ({p.berth_type})
                       </td>
                       <td className="px-3 py-3 text-[#4b5565]">{p.meal_preference || 'No Food'}</td>
@@ -1296,14 +1316,14 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
           </div>
 
           {pnrResult.status !== 'cancelled' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-[#111827]/[0.08]">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-[#E2E8F0]">
               {/* 1. Change Boarding Point */}
-              <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.06] space-y-2.5">
-                <div className="text-[13px] font-medium text-[#111827]">Change boarding station</div>
+              <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#172B4D]/[0.06] space-y-2.5">
+                <div className="text-[13px] font-medium text-[#172B4D]">Change boarding station</div>
                 <select
                   value={newBoardingCode}
                   onChange={(e) => setNewBoardingCode(e.target.value)}
-                  className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[12px] font-mono"
+                  className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[12px] font-mono"
                 >
                   {(pnrResult.train.route_stops || []).slice(0, -1).map((s) => (
                     <option key={s.code} value={s.code}>
@@ -1314,38 +1334,38 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 <button
                   type="button"
                   onClick={handleUpdateBoardingPoint}
-                  className="w-full h-9 bg-[#111827] hover:bg-[#1f2937] text-white text-[12px] font-medium rounded-lg cursor-pointer"
+                  className="w-full h-9 bg-[#172B4D] hover:bg-[#1E3A5F] text-white text-[12px] font-medium rounded-lg cursor-pointer"
                 >
                   Update boarding point
                 </button>
               </div>
 
               {/* 2. Vikalp Alternate Trains */}
-              <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.06] space-y-2.5">
+              <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#172B4D]/[0.06] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-medium text-[#111827]">Vikalp (ATAS)</span>
-                  {pnrResult.vikalp_opted && <span className="text-[11px] font-mono text-[#0f766e]">OPTED</span>}
+                  <span className="text-[13px] font-medium text-[#172B4D]">Vikalp (ATAS)</span>
+                  {pnrResult.vikalp_opted && <span className="text-[11px] font-mono text-[#102A43]">OPTED</span>}
                 </div>
                 <input
                   type="text"
                   value={vikalpInput}
                   onChange={(e) => setVikalpInput(e.target.value)}
                   placeholder="12954, 12926"
-                  className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[12px] font-mono"
+                  className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[12px] font-mono"
                 />
                 <button
                   type="button"
                   onClick={handleOptVikalp}
-                  className="w-full h-9 bg-[#0f766e] hover:bg-[#115e59] text-white text-[12px] font-medium rounded-lg cursor-pointer"
+                  className="w-full h-9 bg-[#102A43] hover:bg-[#163656] text-white text-[12px] font-medium rounded-lg cursor-pointer"
                 >
                   Opt Vikalp Alternates
                 </button>
               </div>
 
               {/* 3. Partial / Full Cancellation */}
-              <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.06] space-y-2.5 flex flex-col justify-between">
+              <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#172B4D]/[0.06] space-y-2.5 flex flex-col justify-between">
                 <div>
-                  <div className="text-[13px] font-medium text-[#111827]">Cancel ticket / pax</div>
+                  <div className="text-[13px] font-medium text-[#172B4D]">Cancel ticket / pax</div>
                   <p className="text-[11px] text-[#6b7487] mt-0.5">
                     {selectedCancelPaxIds.length > 0
                       ? `${selectedCancelPaxIds.length} pax selected`
@@ -1364,10 +1384,10 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
               </div>
 
               {/* 4. File TDR */}
-              <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.06] space-y-2.5">
+              <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#172B4D]/[0.06] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-medium text-[#111827]">File TDR Claim</span>
-                  {pnrResult.tdr_filed && <span className="text-[11px] font-mono text-[#0f766e]">FILED</span>}
+                  <span className="text-[13px] font-medium text-[#172B4D]">File TDR Claim</span>
+                  {pnrResult.tdr_filed && <span className="text-[11px] font-mono text-[#102A43]">FILED</span>}
                 </div>
                 {pnrResult.tdr_filed ? (
                   <div className="text-[11px] text-[#4b5565]">
@@ -1378,7 +1398,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                     <select
                       value={tdrReason}
                       onChange={(e) => setTdrReason(e.target.value)}
-                      className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-2 text-[11px]"
+                      className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-2 text-[11px]"
                     >
                       {(tdrReasonsList.length
                         ? tdrReasonsList
@@ -1397,7 +1417,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                     <button
                       type="button"
                       onClick={handleFileTdr}
-                      className="w-full h-9 bg-[#0f766e] hover:bg-[#115e59] text-white text-[12px] font-medium rounded-lg cursor-pointer flex items-center justify-center gap-1.5"
+                      className="w-full h-9 bg-[#102A43] hover:bg-[#163656] text-white text-[12px] font-medium rounded-lg cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
                       File IRCTC TDR
@@ -1412,20 +1432,20 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
       {/* TAB 3: NTES LIVE RUNNING STATUS & TIMETABLE */}
       {subTab === 'schedule' && (
-        <div className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] space-y-5">
+        <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] space-y-5">
           {liveLoading ? (
             <div className="py-10 text-center text-[13px] text-[#6b7487]">Checking live train running status...</div>
           ) : liveStatusData ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#111827]/[0.08]">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[13px] bg-[#eceff4] px-2 py-0.5 rounded font-medium">
                       {liveStatusData.train.train_number}
                     </span>
-                    <h3 className="text-[18px] font-medium text-[#111827]">{liveStatusData.train.name}</h3>
+                    <h3 className="text-[18px] font-medium text-[#172B4D]">{liveStatusData.train.name}</h3>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#0f766e] mt-1 font-medium">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#102A43] mt-1 font-medium">
                     <Radio className="w-4 h-4" strokeWidth={1.5} />
                     <span>{liveStatusData.status_banner}</span>
                     {liveStatusData.source === 'railradar' && (
@@ -1436,14 +1456,14 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                     )}
                   </div>
                 </div>
-                <span className="font-mono text-[12px] bg-[#f5f7fa] px-3 py-1.5 rounded-lg border border-[#111827]/[0.08]">
+                <span className="font-mono text-[12px] bg-[#F8FAFC] px-3 py-1.5 rounded-lg border border-[#E2E8F0]">
                   Runs: {(liveStatusData.train.running_days || []).join(' · ')}
                 </span>
               </div>
 
               <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-[#f5f7fa] text-[#6b7487] text-[12px] border-b border-[#111827]/[0.08] sticky top-0">
+                  <thead className="bg-[#F8FAFC] text-[#6b7487] text-[12px] border-b border-[#E2E8F0] sticky top-0">
                     <tr>
                       <th className="px-3 py-2.5 font-medium">Station</th>
                       <th className="px-3 py-2.5 font-medium">Day / Dist</th>
@@ -1453,10 +1473,10 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                       <th className="px-3 py-2.5 font-medium">Live Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#111827]/[0.06]">
+                  <tbody className="divide-y divide-[#172B4D]/[0.06]">
                     {liveStatusData.timeline.map((st, idx) => (
-                      <tr key={idx} className={st.run_state === 'At Station' ? 'bg-[#f0fdfa]' : ''}>
-                        <td className="px-3 py-2.5 font-medium text-[#111827]">
+                      <tr key={idx} className={st.run_state === 'At Station' ? 'bg-[#F0F9FF]' : ''}>
+                        <td className="px-3 py-2.5 font-medium text-[#172B4D]">
                           {st.name} <span className="font-mono text-[#6b7487]">({st.code})</span>
                         </td>
                         <td className="px-3 py-2.5 font-mono text-[#6b7487]">
@@ -1471,10 +1491,10 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                           <span
                             className={`px-2 py-0.5 rounded ${
                               st.run_state === 'At Station'
-                                ? 'bg-[#0f766e] text-white'
+                                ? 'bg-[#102A43] text-white'
                                 : st.run_state === 'Departed'
                                 ? 'bg-[#eceff4] text-[#4b5565]'
-                                : 'bg-[#f5f7fa] text-[#6b7487]'
+                                : 'bg-[#F8FAFC] text-[#6b7487]'
                             }`}
                           >
                             {st.run_state} {st.delay_min > 0 ? `(+${st.delay_min}m)` : '(On Time)'}
@@ -1505,16 +1525,16 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
       {/* TAB 5: COACH VACANCY & BERTH LAYOUT CHART */}
       {subTab === 'chart' && (
-        <div className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] space-y-5">
+        <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] space-y-5">
           {chartLoading ? (
             <div className="py-10 text-center text-[13px] text-[#6b7487]">Loading coach vacancy chart...</div>
           ) : chartData ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#111827]/[0.08]">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
                 <div>
                   <div className="flex items-center gap-2">
-                    <LayoutGrid className="w-4 h-4 text-[#0f766e]" strokeWidth={1.5} />
-                    <h3 className="text-[17px] font-medium text-[#111827]">
+                    <LayoutGrid className="w-4 h-4 text-[#102A43]" strokeWidth={1.5} />
+                    <h3 className="text-[17px] font-medium text-[#172B4D]">
                       {chartData.train_number} {chartData.train_name} — Coach {chartData.coach} ({chartData.class_code})
                     </h3>
                   </div>
@@ -1533,8 +1553,8 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                       }}
                       className={`px-3 h-8 rounded-lg font-mono text-[12px] border cursor-pointer ${
                         chartData.coach === c
-                          ? 'bg-[#0b0d14] text-[#eef0f5] border-[#0b0d14]'
-                          : 'bg-[#f5f7fa] text-[#4b5565] border-[#111827]/10'
+                          ? 'bg-[#102A43] text-[#eef0f5] border-[#102A43]'
+                          : 'bg-[#F8FAFC] text-[#4b5565] border-[#E2E8F0]'
                       }`}
                     >
                       {c}
@@ -1579,13 +1599,13 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
       {/* TAB 6: IRCTC E-CATERING */}
       {subTab === 'catering' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white rounded-2xl p-6 border border-[#111827]/[0.08] space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-[#111827]/[0.08]">
-              <Utensils className="w-4 h-4 text-[#0f766e]" strokeWidth={1.5} />
-              <h3 className="text-[17px] font-medium text-[#111827]">IRCTC E-Catering Station Delivery</h3>
+          <div className="lg:col-span-7 bg-white rounded-2xl p-6 border border-[#E2E8F0] space-y-4">
+            <div className="flex items-center gap-2 pb-3 border-b border-[#E2E8F0]">
+              <Utensils className="w-4 h-4 text-[#102A43]" strokeWidth={1.5} />
+              <h3 className="text-[17px] font-medium text-[#172B4D]">IRCTC E-Catering Station Delivery</h3>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.06]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F8FAFC] p-4 rounded-xl border border-[#172B4D]/[0.06]">
               <div>
                 <label className="block text-[12px] text-[#6b7487] mb-1">Select PNR</label>
                 <select
@@ -1594,7 +1614,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                     setCateringPnr(e.target.value);
                     setCateringStation('');
                   }}
-                  className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[12px] font-mono"
+                  className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[12px] font-mono"
                 >
                   {myRailBookings
                     .filter((b) => b.status !== 'cancelled')
@@ -1610,7 +1630,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 <select
                   value={cateringStation}
                   onChange={(e) => setCateringStation(e.target.value)}
-                  className="w-full h-9 bg-white border border-[#111827]/15 rounded-lg px-2.5 text-[12px] font-mono"
+                  className="w-full h-9 bg-white border border-[#E2E8F0] rounded-lg px-2.5 text-[12px] font-mono"
                 >
                   {(activeCateringBooking?.train?.route_stops || []).map((st) => (
                     <option key={st.code} value={st.code}>
@@ -1627,7 +1647,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between p-3.5 rounded-xl border border-[#111827]/[0.08]"
+                    className="flex items-center justify-between p-3.5 rounded-xl border border-[#E2E8F0]"
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -1636,7 +1656,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                             item.veg ? 'bg-[#16a34a] border-[#16a34a]' : 'bg-[#dc2626] border-[#dc2626]'
                           }`}
                         />
-                        <span className="text-[14px] font-medium text-[#111827]">{item.name}</span>
+                        <span className="text-[14px] font-medium text-[#172B4D]">{item.name}</span>
                       </div>
                       <div className="text-[12px] font-mono text-[#6b7487] mt-0.5">
                         {item.category} · ₹{item.price}
@@ -1646,7 +1666,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                       <button
                         type="button"
                         onClick={() => setCartQty({ ...cartQty, [item.id]: Math.max(0, qty - 1) })}
-                        className="w-7 h-7 rounded bg-[#eceff4] text-[#111827] font-medium cursor-pointer"
+                        className="w-7 h-7 rounded bg-[#eceff4] text-[#172B4D] font-medium cursor-pointer"
                       >
                         -
                       </button>
@@ -1654,7 +1674,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                       <button
                         type="button"
                         onClick={() => setCartQty({ ...cartQty, [item.id]: qty + 1 })}
-                        className="w-7 h-7 rounded bg-[#0f766e] text-white font-medium cursor-pointer"
+                        className="w-7 h-7 rounded bg-[#102A43] text-white font-medium cursor-pointer"
                       >
                         +
                       </button>
@@ -1666,8 +1686,8 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
           </div>
 
           <div className="lg:col-span-5 space-y-4">
-            <div className="bg-white rounded-2xl p-6 border border-[#111827]/[0.08] space-y-4">
-              <h4 className="text-[16px] font-medium text-[#111827]">Order Summary</h4>
+            <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] space-y-4">
+              <h4 className="text-[16px] font-medium text-[#172B4D]">Order Summary</h4>
               <div className="flex justify-between text-[14px] font-medium">
                 <span>Cart Total</span>
                 <span className="font-mono">₹{cateringTotal.toFixed(2)}</span>
@@ -1683,18 +1703,18 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 type="button"
                 disabled={!cateringVerification?.ready || cateringTotal <= 0}
                 onClick={handlePlaceCateringOrder}
-                className="w-full h-10 bg-[#0f766e] hover:bg-[#115e59] text-white font-medium rounded-lg text-[13px] cursor-pointer disabled:opacity-50"
+                className="w-full h-10 bg-[#102A43] hover:bg-[#163656] text-white font-medium rounded-lg text-[13px] cursor-pointer disabled:opacity-50"
               >
                 Place E-Catering Order (₹{cateringTotal.toFixed(2)})
               </button>
             </div>
 
             {cateringOrders.length > 0 && (
-              <div className="bg-white rounded-2xl p-5 border border-[#111827]/[0.08] space-y-3">
-                <h4 className="text-[14px] font-medium text-[#111827]">Recent Food Orders</h4>
+              <div className="bg-white rounded-2xl p-5 border border-[#E2E8F0] space-y-3">
+                <h4 className="text-[14px] font-medium text-[#172B4D]">Recent Food Orders</h4>
                 {cateringOrders.map((ord) => (
-                  <div key={ord.id} className="text-[12px] p-3 bg-[#f5f7fa] rounded-lg border border-[#111827]/[0.06]">
-                    <div className="flex justify-between font-mono font-medium text-[#111827]">
+                  <div key={ord.id} className="text-[12px] p-3 bg-[#F8FAFC] rounded-lg border border-[#172B4D]/[0.06]">
+                    <div className="flex justify-between font-mono font-medium text-[#172B4D]">
                       <span>{ord.order_reference}</span>
                       <span>₹{ord.total_amount}</span>
                     </div>
@@ -1731,29 +1751,74 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
       {/* Quick Schedule Modal */}
       {scheduleTrain && (
-        <div className="fixed inset-0 bg-[#0b0d14]/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 border border-[#111827]/[0.08] max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#111827]/[0.08]">
-              <h3 className="text-[16px] font-medium text-[#111827]">
-                {scheduleTrain.train_number} {scheduleTrain.name} ({scheduleTrain.route_stops?.length || 0} stops)
-              </h3>
-              <button type="button" onClick={() => setScheduleTrain(null)} className="cursor-pointer">
+        <div className="fixed inset-0 bg-[#102A43]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 border border-[#E2E8F0] max-h-[85vh] overflow-y-auto shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
+              <div>
+                <h3 className="text-[16px] font-semibold text-[#172B4D]">
+                  {scheduleTrain.train_number} {scheduleTrain.name}
+                </h3>
+                <p className="text-[12px] text-slate-500">
+                  Source: {scheduleTrain.source === 'railradar' ? 'RailRadar Live Timetable' : 'Local Timetable'} ·{' '}
+                  {(scheduleTrain.route_stops || []).length} total stops
+                </p>
+              </div>
+              <button type="button" onClick={() => setScheduleTrain(null)} className="cursor-pointer p-1">
                 <X className="w-4 h-4 text-[#6b7487]" strokeWidth={1.5} />
               </button>
             </div>
+
+            {Array.isArray(scheduleTrain.journey_stops) &&
+              scheduleTrain.journey_stops.length > 0 &&
+              scheduleTrain.journey_stops.length < (scheduleTrain.route_stops || []).length && (
+                <div className="flex items-center gap-2 text-[12px]">
+                  <button
+                    type="button"
+                    onClick={() => setScheduleScope('journey')}
+                    className={`px-3 py-1.5 rounded-lg border font-medium cursor-pointer ${
+                      scheduleScope === 'journey'
+                        ? 'bg-[#102A43] border-[#102A43] text-white'
+                        : 'bg-[#F8FAFC] border-[#E2E8F0] text-slate-600'
+                    }`}
+                  >
+                    Journey Stations ({scheduleTrain.journey_stops.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScheduleScope('full')}
+                    className={`px-3 py-1.5 rounded-lg border font-medium cursor-pointer ${
+                      scheduleScope === 'full'
+                        ? 'bg-[#102A43] border-[#102A43] text-white'
+                        : 'bg-[#F8FAFC] border-[#E2E8F0] text-slate-600'
+                    }`}
+                  >
+                    Full Route ({(scheduleTrain.route_stops || []).length})
+                  </button>
+                </div>
+              )}
+
             <div className="space-y-2">
-              {(scheduleTrain.route_stops || []).map((st, i) => (
-                <div key={i} className="flex items-center justify-between text-[13px] py-2 border-b border-[#111827]/[0.06]">
-                  <div>
-                    <div className="font-medium text-[#111827]">
-                      {st.name} <span className="font-mono text-[#6b7487]">({st.code})</span>
-                    </div>
-                    <div className="text-[12px] text-[#6b7487] font-mono">
-                      Day {st.day} · {st.distance_km} km · Halt {st.halt_min ?? 2}m · PF {st.platform ?? 1}
+              {(scheduleScope === 'journey' && scheduleTrain.journey_stops?.length
+                ? scheduleTrain.journey_stops
+                : scheduleTrain.route_stops || []
+              ).map((st, i) => (
+                <div key={i} className="flex items-center justify-between text-[13px] py-2 border-b border-[#E2E8F0]">
+                  <div className="flex items-start gap-2.5">
+                    <span className="w-6 h-6 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-mono font-semibold text-[#102A43] flex items-center justify-center shrink-0 mt-0.5">
+                      {st.sequence || i + 1}
+                    </span>
+                    <div>
+                      <div className="font-medium text-[#172B4D]">
+                        {st.name} <span className="font-mono text-slate-500">({st.code})</span>
+                      </div>
+                      <div className="text-[12px] text-slate-500 font-mono">
+                        Day {st.day} · {st.distance_km} km · Halt {st.halt_min ?? 0}m · PF {st.platform ?? '—'}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right font-mono text-[12px] text-[#111827] tabular-nums">
-                    Arr: {st.arrival} · Dep: {st.departure}
+                  <div className="text-right font-mono text-[12px] text-[#172B4D] tabular-nums shrink-0 pl-2">
+                    <div>Arr: {st.arrival}</div>
+                    <div>Dep: {st.departure}</div>
                   </div>
                 </div>
               ))}
@@ -1805,21 +1870,21 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
 
       {/* IRCTC E-Ticket (ERS) Confirmation Popup Modal */}
       {confirmedPnr && createPortal(
-        <div className="fixed inset-0 bg-[#0b0d14]/70 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 my-auto border border-[#111827]/[0.08] shadow-2xl">
+        <div className="fixed inset-0 bg-[#102A43]/70 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 my-auto border border-[#E2E8F0] shadow-2xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Check className="w-6 h-6 text-[#16a34a]" strokeWidth={1.75} />
                 <div>
-                  <h3 className="text-[18px] font-medium text-[#111827]">IRCTC E-Ticket (ERS) Confirmed</h3>
-                  <p className="text-[13px] font-mono text-[#0f766e]">PNR: {confirmedPnr.pnr_number}</p>
+                  <h3 className="text-[18px] font-medium text-[#172B4D]">IRCTC E-Ticket (ERS) Confirmed</h3>
+                  <p className="text-[13px] font-mono text-[#102A43]">PNR: {confirmedPnr.pnr_number}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => downloadAuthenticatedFile(`/api/rail/pnr/${encodeURIComponent(confirmedPnr.pnr_number)}/pdf/`, `IRCTC_ERS_${confirmedPnr.pnr_number}.pdf`)}
-                  className="h-8 px-3 rounded-lg bg-[#0f766e] text-white text-[12px] font-medium flex items-center gap-1 cursor-pointer"
+                  className="h-8 px-3 rounded-lg bg-[#102A43] text-white text-[12px] font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
                   ERS PDF
@@ -1827,7 +1892,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="h-8 px-3 rounded-lg bg-[#f5f7fa] border border-[#111827]/10 text-[12px] flex items-center gap-1 cursor-pointer"
+                  className="h-8 px-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
                   Print
@@ -1845,8 +1910,8 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
               </div>
             </div>
 
-            <div className="bg-[#f5f7fa] p-4 rounded-xl border border-[#111827]/[0.08] space-y-2 text-[13px]">
-              <div className="font-medium text-[#111827]">
+            <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-2 text-[13px]">
+              <div className="font-medium text-[#172B4D]">
                 {confirmedPnr.train.train_number} {confirmedPnr.train.name}
               </div>
               <div className="text-[#4b5565] font-mono text-[12px]">
@@ -1857,7 +1922,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
               <div className="text-[#4b5565] font-mono text-[12px]">
                 {confirmedPnr.travel_date} · {confirmedPnr.class_code} · {confirmedPnr.quota} · ₹{confirmedPnr.total_amount}
               </div>
-              <div className="pt-2 border-t border-[#111827]/[0.08] space-y-1">
+              <div className="pt-2 border-t border-[#E2E8F0] space-y-1">
                 {confirmedPnr.passengers.map((p) => (
                   <div key={p.id} className="flex justify-between font-mono text-[12px]">
                     <span>{p.name}</span>
@@ -1878,14 +1943,14 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   setSubTab('pnr');
                   checkPnrStatus(p);
                 }}
-                className="flex-1 h-10 bg-[#111827] text-white font-medium rounded-lg text-[13px] cursor-pointer"
+                className="flex-1 h-10 bg-[#172B4D] text-white font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 Manage PNR / Food
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmedPnr(null)}
-                className="flex-1 h-10 bg-white border border-[#111827]/15 text-[#111827] font-medium rounded-lg text-[13px] cursor-pointer"
+                className="flex-1 h-10 bg-white border border-[#E2E8F0] text-[#172B4D] font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 Keep viewing on page
               </button>
@@ -1895,7 +1960,7 @@ export default function RailBooking({ currentUser, onUserUpdate, onViewBookings 
                   setConfirmedPnr(null);
                   if (onViewBookings) onViewBookings();
                 }}
-                className="w-full h-10 bg-[#eceff4] text-[#111827] font-medium rounded-lg text-[13px] cursor-pointer"
+                className="w-full h-10 bg-[#eceff4] text-[#172B4D] font-medium rounded-lg text-[13px] cursor-pointer"
               >
                 View in bookings
               </button>
